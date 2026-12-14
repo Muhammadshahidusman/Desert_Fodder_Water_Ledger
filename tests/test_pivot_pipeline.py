@@ -171,3 +171,18 @@ def test_precision_against_all_fields_tolerates_square_reference():
     assert res.precision_all_fields == 1.0  # circle vs its bounding square: IoU 0.785
     assert res.recall == 1.0 and res.f1_mixed == 1.0
     assert res.precision == 0.5  # strict precision vs the 2 circular refs only
+
+
+def test_component_detector_finds_disks_not_rectangles():
+    from dfwl.pivots.hough import detect_circles_components
+
+    img = _raster(shape=(400, 400))
+    img[300:390, 10:200] = 0.75
+    for r0, c0 in [(20, 300), (80, 300), (140, 300)]:
+        img[r0 : r0 + 20, c0 : c0 + 30] = 0.75
+    circles = detect_circles_components(
+        img, PX, min_radius_m=150, max_radius_m=900, min_ndvi=0.45, min_circularity=0.8
+    )
+    got = sorted((round(c.row), round(c.col)) for c in circles)
+    assert got == sorted(CENTRES)
+    assert all(abs(c.radius_px - R_PX) < 1.0 for c in circles)

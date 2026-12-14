@@ -99,3 +99,50 @@ def suppress_overlaps(circles: list[Circle], max_centre_ratio: float = 0.8) -> l
         ):
             kept.append(c)
     return kept
+
+
+def detect_circles_components(
+    ndvi_max: np.ndarray,
+    pixel_size_m: float,
+    *,
+    min_radius_m: float = 150,
+    max_radius_m: float = 900,
+    min_ndvi: float = 0.45,
+    min_circularity: float = 0.8,
+    min_solidity: float = 0.9,
+    min_disk_iou: float = 0.9,
+    opening_px: int = 1,
+) -> list[Circle]:
+    """Object-based detection: round connected components of the vegetation mask.
+
+    The mask is opened with a disk of `opening_px` to cut thin links between
+    touching fields. A component is kept if 4*pi*A/P^2 (Crofton perimeter) >=
+    min_circularity, solidity >= min_solidity, IoU with the equal-area disk at its
+    centroid >= min_disk_iou (rejects squares and rectangles, about 0.8 or less) and
+    its equal-area radius is in range.
+    The circle is the equal-area disk at the component centroid; score = circularity.
+    """
+    from skimage.measure import label, regionprops
+    from skimage.morphology import binary_opening, disk
+
+    veg = np.nan_to_num(ndvi_max.astype("float32"), nan=0.0) >= min_ndvi
+    if opening_px > 0:
+        veg = binary_opening(veg, disk(opening_px))
+    r_min, r_max = min_radius_m / pixel_size_m, max_radius_m / pixel_size_m
+    out: list[Circle] = []
+    for reg in regionprops(label(veg, connectivity=1)):
+        r = float(np.sqrt(reg.area / np.pi))
+        if not (r_min <= r <= r_max) or reg.solidity < min_solidity:
+            continue
+        perim = reg.perimeter_crofton
+        circ = 4 * np.pi * reg.area / perim**2 if perim > 0 else 0.0
+        if circ < min_circularity:
+            continue
+        cy, cx = reg.centroid
+        r0, c0, _, _ = reg.bbox
+        yy, xx = np.nonzero(reg.image)
+        inside = ((yy + r0 - cy) ** 2 + (xx + c0 - cx) ** 2 <= r**2).sum()
+        if inside / (2 * reg.area - inside) < min_disk_iou:  # |A&D| / |A|D|, |D| = |A|
+            continue
+        out.append(Circle(float(cy), float(cx), r, float(min(circ, 1.0))))
+    return out

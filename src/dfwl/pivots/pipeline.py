@@ -22,6 +22,7 @@ from dfwl.pivots.hough import (
     circle_ring_fraction,
     circle_vegetation_fraction,
     detect_circles,
+    detect_circles_components,
     suppress_overlaps,
 )
 from dfwl.pivots.vectorize import circles_to_gdf
@@ -46,18 +47,38 @@ def detect_circles_tiled(
     min_ring_contrast: float = 0.3,
     ring: tuple[float, float] = (1.1, 1.3),
     max_centre_ratio: float = 0.8,
+    method: str = "hough",
+    min_circularity: float = 0.8,
+    min_disk_iou: float = 0.9,
 ) -> list[Circle]:
-    """Hough circles over the full array, tile by tile, in full-array pixel coordinates.
+    """Circles over the full array in full-array pixel coordinates.
+
+    method: "hough" (tiled Hough, filters below), "components" (round connected
+    components, see detect_circles_components) or "both" (union, then NMS).
 
     A circle is kept when (1) its vegetated fraction (NDVI >= min_ndvi inside) is at
     least `min_vegetated_fraction`, (2) the inside fraction exceeds the fraction in the
     annulus ring[0]*r to ring[1]*r by `min_ring_contrast`, and (3) it survives
     non-maximum suppression of overlapping circles.
     """
+    if method not in ("hough", "components", "both"):
+        raise ValueError(f"unknown method {method!r}")
+    out: list[Circle] = []
+    if method in ("components", "both"):
+        out += detect_circles_components(
+            ndvi,
+            pixel_size_m,
+            min_radius_m=min_radius_m,
+            max_radius_m=max_radius_m,
+            min_ndvi=min_ndvi,
+            min_circularity=min_circularity,
+            min_disk_iou=min_disk_iou,
+        )
+    if method == "components":
+        return suppress_overlaps(out, max_centre_ratio)
     margin = int(np.ceil(2 * max_radius_m / pixel_size_m)) + 4
     core = max(tile_px - 2 * margin, margin)
     h, w = ndvi.shape
-    out: list[Circle] = []
     for r0 in _tile_starts(h, core):
         for c0 in _tile_starts(w, core):
             rs, cs = max(r0 - margin, 0), max(c0 - margin, 0)
@@ -120,6 +141,9 @@ def detector_params(**overrides: Any) -> dict[str, Any]:
         "min_ring_contrast": piv["min_ring_contrast"],
         "ring": tuple(piv["ring"]),
         "max_centre_ratio": piv["max_centre_ratio"],
+        "method": piv["method"],
+        "min_circularity": piv["min_circularity"],
+        "min_disk_iou": piv["min_disk_iou"],
     }
     params.update(overrides)
     return params
