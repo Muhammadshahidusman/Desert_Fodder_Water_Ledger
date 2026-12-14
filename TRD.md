@@ -68,7 +68,7 @@ uv run dfwl check-assets
 * HLS L30 bands B2,B3,B4,B5,B6,B7 and S30 bands B2,B3,B4,B8A,B11,B12 renamed to `blue, green, red, nir, swir1, swir2`.
 * Mask Fmask bits 1 (cloud), 2 (adjacent), 3 (shadow), 4 (snow).
 * Sentinel-2 SR harmonized masked with Cloud Score+ `cs_cdf >= 0.60`, divided by 10,000.
-* Indices: NDVI, EVI, NDMI. HLS scale factor to be confirmed in Week 1 (`scale_factor` argument).
+* Indices: NDVI, EVI, NDMI. HLS bands are already reflectance in Earth Engine (scale factor 1.0, see section 9).
 * Agricultural year: October to September.
 
 ### 4.2 Pivot detection
@@ -152,8 +152,11 @@ with independent sources, each computed automatically:
 * Earth Engine free tier is non-commercial; keep science code `ee`-free so a COG/STAC backend (Planetary Computer, CDSE) can replace it for paid work.
 
 ## 9. Open technical questions
-1. HLS v002 scaling in EE (confirm in notebook 01).
-2. Exact OpenET, WaPOR, GRACE and geoBoundaries IDs (`dfwl check-assets`).
+1. Resolved (2026-12-14): HLS v002 in Earth Engine is already reflectance. Bands are
+   doubles (-3.2768 to 3.2767). La Paz County 2023 red band, cloud-masked annual median at
+   300 m: L30 (453 scenes) p5 0.124, p50 0.200, p95 0.302; S30 (783 scenes) p5 0.122,
+   p50 0.198, p95 0.302. `scale_factor` stays 1.0 (`hls.scale_factor` in settings.yaml).
+2. Resolved (2026-12-14): all 20 IDs and their bands pass `dfwl check-assets`. OpenET moved to `projects/openet/assets/ensemble/conus/gridmet/monthly/v2_0`.
 3. Best proxy for the sedimentary shelf boundary.
 4. Whether Saudi alfalfa cut frequency (often 8 to 10 cuts) shifts the phenology thresholds; check against Sentinel-1 cut counts and the literature (no labelled sample exists).
 5. CSB as the US pivot reference. CSB 2018-2025 polygons are traced from 30 m CDL pixels.

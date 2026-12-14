@@ -20,6 +20,10 @@ seasons:
   # Agricultural year used for phenology features (Oct-Sep covers winter wheat and alfalfa cuts)
   start_month: 10
   end_month: 9
+hls:
+  # EE HLS v002 bands are reflectance (double, -3.2768 to 3.2767). Week 1 check, La Paz
+  # 2023 red band p5/p50/p95: L30 0.124/0.200/0.302, S30 0.122/0.198/0.302.
+  scale_factor: 1.0
 cloud:
   s2_cloudscore_threshold: 0.60   # Cloud Score+ cs_cdf, keep pixels >= threshold
   hls_fmask_bits_masked: [1, 2, 3, 4]  # cloud, adjacent, shadow, snow

@@ -18,7 +18,7 @@ aoi = aoi_geometry("az_la_paz")
 col = hls(aoi, "2023-01-01", "2024-01-01")
 print("HLS scenes:", col.size().getInfo())
 
-# Check reflectance scale (expect red roughly 0.02 to 0.3 if already reflectance)
+# Reflectance check (resolved Week 1: bands are reflectance; see `dfwl check-hls-scale`)
 stats = (
     col.first()
     .select("red")

@@ -38,13 +38,18 @@ def _fmask_clear(img: ee.Image) -> ee.Image:
     return img.updateMask(clear)
 
 
-def hls(aoi: ee.Geometry, start: str, end: str, *, scale_factor: float = 1.0) -> ee.ImageCollection:
+def hls(
+    aoi: ee.Geometry, start: str, end: str, *, scale_factor: float | None = None
+) -> ee.ImageCollection:
     """Merged HLS L30 + S30, cloud masked, common band names, with indices.
 
-    scale_factor: Week 1 TODO, confirm whether the EE HLS v002 bands are already
-    reflectance (0..1) or scaled integers; set 0.0001 if they are integers.
-    NDVI/NDMI are scale invariant, EVI is not.
+    scale_factor: defaults to settings.yaml `hls.scale_factor` (1.0). Earth Engine
+    stores HLS v002 bands as reflectance doubles (confirmed Week 1: La Paz 2023 red
+    p5/p50/p95 = 0.12/0.20/0.30), so no rescaling is needed. NDVI/NDMI are scale
+    invariant, EVI is not.
     """
+    if scale_factor is None:
+        scale_factor = float(settings()["hls"]["scale_factor"])
 
     def prep(sensor_bands: list[str]):
         def _f(img: ee.Image) -> ee.Image:
