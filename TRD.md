@@ -183,7 +183,8 @@ Exported tables land in `data/raw/tables/` as `fy_<aoi>_<year>_c<k>.csv`,
    (of 25,117). Most pivots seem to sit inside square or merged CSB polygons. That is too few
    for a stable F1. Options for Week 2: a relaxed shape rule, FTW polygons in the US, or
    Hough circles confirmed by CDL. Changing the reference changes a PRD metric definition,
-   so it needs the owner's approval.
+   so it needs the owner's approval. Proposed: FTW state files (ADR-0004), default in
+   config while the owner decides.
 6. FTW Saudi read. HTTP range reads from source.coop failed after 20 minutes (connection
    drops). The full Saudi file (1,454,016,796 bytes) is downloaded once with resume and
    queried locally (`local_path` in config/downloads.yaml).
