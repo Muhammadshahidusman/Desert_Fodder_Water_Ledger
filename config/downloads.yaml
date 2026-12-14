@@ -28,5 +28,5 @@ fields_of_the_world_global:
   licence: CC-BY 4.0 (attribute Taylor Geospatial Institute and Microsoft AI for Good Research Lab)
   use: Saudi pivot agreement check (circularity >= 0.85, 5 to 260 ha, confidence >= 69 or null)
   target: data/external/ftw/
-  # URL, size and licence confirmed 2026-12-14; AOI extraction not yet completed.
-  verified: false
+  # URL, size, licence and extraction for the 4 Saudi AOIs confirmed 2026-12-14.
+  verified: true

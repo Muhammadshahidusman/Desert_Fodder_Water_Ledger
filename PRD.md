@@ -94,7 +94,7 @@ Sequence Boundaries and Fields of The World. Full licence table:
 ## 9. Timeline (8 weeks) and status
 | Week | Milestone | Exit criteria | Status |
 |---|---|---|---|
-| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | Done, except FTW Saudi download still running (CSB done, FTW counts pending) |
+| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | Done |
 | 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | In progress: detection and scoring code tested; needs max-NDVI exports and a US reference decision (TRD 9.5) |
 | 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | In progress: benchmark code tested on synthetic data; needs field table exports |
 | 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | In progress: Kc fit code tested on synthetic data; needs field ET exports |

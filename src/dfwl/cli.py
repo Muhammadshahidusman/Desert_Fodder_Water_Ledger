@@ -181,13 +181,17 @@ def fetch_reference(aoi_ids: list[str] = typer.Argument(None)) -> None:
 
     ids = aoi_ids or [r["id"] for g in ("training", "transfer") for r in aois().get(g, [])]
     t = Table(title="Circular reference fields")
-    for col in ("aoi", "source", "n_circular", "median_area_ha"):
+    for col in ("aoi", "source", "n_circular", "per_year", "median_area_ha"):
         t.add_column(col)
     for aoi_id in ids:
         is_us = "geoid" in find_aoi(aoi_id)
         circ = build_csb_reference(aoi_id) if is_us else build_ftw_reference(aoi_id)
         med = f"{circ['area_ha'].median():.1f}" if len(circ) else "n/a"
-        t.add_row(aoi_id, "CSB" if is_us else "FTW", str(len(circ)), med)
+        per_year = "n/a"
+        if "year" in circ.columns and len(circ):
+            counts = circ["year"].value_counts().sort_index()
+            per_year = ", ".join(f"{int(y)}: {n}" for y, n in counts.items())
+        t.add_row(aoi_id, "CSB" if is_us else "FTW", str(len(circ)), per_year, med)
     console.print(t)
 
 

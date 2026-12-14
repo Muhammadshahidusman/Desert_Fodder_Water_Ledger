@@ -198,3 +198,7 @@ Exported tables land in `data/raw/tables/` as `fy_<aoi>_<year>_c<k>.csv`,
 10. CHIRPS gives 140 mm for 2023 over an Al Jawf test box (38.0 to 38.6 E, 29.6 to 30.2 N).
     That is above the 100 mm threshold, so effective rain (0.8 x 140 = 112 mm) is subtracted
     there. Check CHIRPS against a station or ERA5 before reporting volumes.
+11. FTW circular fields (2024 / 2025): Al Jawf 675 / 595, Tabuk 400 / 364, Hail 2,294 / 2,249,
+    Wadi Ad-Dawasir 917 / 838. Al Jawf is far below the more than 5,000 fields Lopez Valencia
+    et al. report for 2015, so the "within 15%" count check is at risk. Years, shape filter and
+    study area differ.
