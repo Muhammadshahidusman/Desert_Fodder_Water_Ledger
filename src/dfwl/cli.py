@@ -373,7 +373,7 @@ def predict(aoi_ids: list[str] = typer.Argument(None)) -> None:
     model = bundle["model"]
     proba = model.predict_proba(X[ok])
     classes = list(model.classes_)
-    out = table.loc[ok, ["field_id", "region", "year", "area_ha"]].copy()
+    out = table.loc[ok, ["field_id", "region", "year", "area_ha", "x_m", "y_m"]].copy()
     out["crop_class"] = [classes[i] for i in proba.argmax(axis=1)]
     out["p_perennial"] = proba[:, classes.index("perennial_fodder")]
     TABLES.mkdir(parents=True, exist_ok=True)
@@ -437,6 +437,8 @@ def build_ledger() -> None:
     from dfwl.ledger.water_ledger import (
         ban_comparison,
         efficiency_sensitivity,
+        field_volume_m3,
+        grid_summary,
         regional_ledger,
         switch_scenario,
     )
@@ -454,6 +456,10 @@ def build_ledger() -> None:
     ban.to_csv(TABLES / "ban_comparison.csv", index=False)
     sens = efficiency_sensitivity(fields, cfg["irrigation"]["efficiency_sensitivity"])
     sens.to_csv(TABLES / "efficiency_sensitivity.csv", index=False)
+    fields["volume_m3"] = field_volume_m3(fields["et_mm_year"], fields["area_ha"], eff)
+    utm = {r["id"]: int(r["utm_epsg"]) for g in ("training", "transfer") for r in aois()[g]}
+    grid = grid_summary(fields, utm, float(cfg["ledger"]["grid_km"]))
+    grid.to_parquet(TABLES / "grid_5km.parquet")
     console.print(led.round(2).to_string(index=False))
 
 

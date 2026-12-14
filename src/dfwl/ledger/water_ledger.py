@@ -90,3 +90,34 @@ def efficiency_sensitivity(fields: pd.DataFrame, efficiencies: list[float]) -> p
         tot["efficiency"] = eff
         parts.append(tot)
     return pd.concat(parts, ignore_index=True)
+
+
+def grid_summary(fields: pd.DataFrame, utm_epsg: dict[str, int], cell_km: float) -> pd.DataFrame:
+    """Aggregate field-years to square grid cells (no individual field is exposed).
+
+    fields needs region, year, x_m, y_m (UTM of the region), area_ha, crop_class and
+    volume_m3. Returns one row per region, year and cell with the cell centre in
+    EPSG:4326 (lat, lon).
+    """
+    from pyproj import Transformer
+
+    size = cell_km * 1000.0
+    df = fields.copy()
+    df["cx"] = (df["x_m"] // size + 0.5) * size
+    df["cy"] = (df["y_m"] // size + 0.5) * size
+    df["per_ha"] = df["area_ha"].where(df["crop_class"] == "perennial_fodder", 0.0)
+    out = df.groupby(["region", "year", "cx", "cy"], as_index=False).agg(
+        n_fields=("area_ha", "size"),
+        area_ha=("area_ha", "sum"),
+        perennial_area_ha=("per_ha", "sum"),
+        volume_m3=("volume_m3", "sum"),
+    )
+    out["volume_mcm"] = out["volume_m3"] / 1e6
+    lat = pd.Series(index=out.index, dtype="float64")
+    lon = pd.Series(index=out.index, dtype="float64")
+    for region, idx in out.groupby("region").groups.items():
+        tr = Transformer.from_crs(f"EPSG:{utm_epsg[region]}", "EPSG:4326", always_xy=True)
+        x, y = tr.transform(out.loc[idx, "cx"].to_numpy(), out.loc[idx, "cy"].to_numpy())
+        lon[idx], lat[idx] = x, y
+    out["lat"], out["lon"] = lat, lon
+    return out.drop(columns=["cx", "cy"])

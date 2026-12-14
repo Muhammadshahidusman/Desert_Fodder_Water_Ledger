@@ -74,3 +74,25 @@ def test_ban_comparison_and_sensitivity():
     sens = efficiency_sensitivity(fields, [0.75, 0.85, 0.9])
     v = sens[sens["year"] == 2023].set_index("efficiency")["volume_mcm"]
     assert v[0.75] > v[0.85] > v[0.9]
+
+
+def test_grid_summary_aggregates():
+    from dfwl.ledger.water_ledger import grid_summary
+
+    f = pd.DataFrame(
+        {
+            "region": ["sa_al_jawf"] * 3,
+            "year": [2025] * 3,
+            "x_m": [500_100.0, 504_900.0, 512_000.0],
+            "y_m": [3_300_100.0, 3_304_000.0, 3_300_100.0],
+            "area_ha": [50.0, 40.0, 30.0],
+            "crop_class": ["perennial_fodder", "seasonal_crop", "perennial_fodder"],
+            "volume_m3": [1e6, 3e5, 6e5],
+        }
+    )
+    g = grid_summary(f, {"sa_al_jawf": 32637}, cell_km=5)
+    assert len(g) == 2
+    first = g.sort_values("lon").iloc[0]
+    assert first["n_fields"] == 2
+    assert first["perennial_area_ha"] == pytest.approx(50.0)
+    assert 29 < first["lat"] < 31 and 38 < first["lon"] < 40

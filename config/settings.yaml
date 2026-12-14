@@ -101,4 +101,6 @@ features:
 irrigation:
   center_pivot_efficiency: 0.85   # assumption, report sensitivity 0.75 to 0.90
   efficiency_sensitivity: [0.75, 0.85, 0.90]
+ledger:
+  grid_km: 5                # app map aggregates fields to this grid (no single farm shown)
 random_seed: 42
