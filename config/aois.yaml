@@ -1,0 +1,45 @@
+# Study areas. US AOIs use TIGER county GEOIDs (exact). Saudi bboxes are APPROXIMATE
+# starting envelopes [west, south, east, north] in EPSG:4326. They are refined
+# automatically (no digitising): convex hull of the HLS max-NDVI >= 0.45 mask,
+# buffered, written to data/external/aois/<id>.geojson (`dfwl refine-aois`).
+# utm_epsg: metric CRS for area and length maths for that AOI (UTM zone of its centre).
+training:
+  - id: az_la_paz
+    name: La Paz County, Arizona
+    source: TIGER/2018/Counties
+    geoid: "04012"
+    role: train
+    utm_epsg: 32612
+  - id: az_maricopa
+    name: Maricopa County, Arizona
+    source: TIGER/2018/Counties
+    geoid: "04013"
+    role: train
+    utm_epsg: 32612
+  - id: ca_imperial
+    name: Imperial County, California
+    source: TIGER/2018/Counties
+    geoid: "06025"
+    role: spatial_holdout
+    utm_epsg: 32611
+transfer:
+  - id: sa_al_jawf
+    name: Al Jawf (Basaita plain)
+    bbox: [37.6, 29.4, 39.2, 30.6]
+    role: transfer
+    utm_epsg: 32637
+  - id: sa_tabuk
+    name: Tabuk agricultural belt
+    bbox: [36.0, 27.9, 37.4, 28.9]
+    role: transfer
+    utm_epsg: 32637
+  - id: sa_hail
+    name: Hail region pivots
+    bbox: [41.0, 26.9, 42.6, 28.0]
+    role: transfer
+    utm_epsg: 32637
+  - id: sa_wadi_ad_dawasir
+    name: Wadi Ad-Dawasir
+    bbox: [44.5, 19.9, 45.9, 21.0]
+    role: transfer
+    utm_epsg: 32638

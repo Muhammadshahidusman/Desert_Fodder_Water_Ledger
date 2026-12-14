@@ -1,0 +1,39 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets
+.env
+*service-account*.json
+credentials*.json
+
+# Data and outputs (large, regenerable)
+data/raw/*
+data/interim/*
+data/processed/*
+data/external/*
+!data/**/.gitkeep
+outputs/**/*
+!outputs/**/.gitkeep
+*.tif
+*.tiff
+*.nc
+*.zarr/
+*.parquet
+!data/labels/**/*.geojson
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,158 @@
+# Technical Requirements Document: Desert Fodder Water Ledger
+
+| Field | Value |
+|---|---|
+| Owner | Muhammad Shahid Usman |
+| Version | 0.1 (draft) |
+| Date | 14 December 2026 |
+| Companion | PRD.md (scope, metrics) |
+
+## 1. Architecture
+
+```
+            config/*.yaml  (AOIs, dataset IDs, thresholds, years)
+                   |
+   +---------------v----------------+        Google Earth Engine (server side)
+   | dfwl.gee                        |  --->  HLS, S2+CloudScore+, S1, Landsat,
+   |  auth / aoi / collections /     |        AlphaEarth, CDL, OpenET, gridMET,
+   |  composites / export / assets   |        ERA5-Land, WaPOR, GRACE
+   +---------------+----------------+
+                   | batch exports (GeoTIFF COG, CSV) -> data/raw
+                   v
+   +--------------------------------------------------------------+
+   | Local science layer (no `ee` imports, fully unit tested)     |
+   |  pivots.hough -> pivots.vectorize -> fields GeoParquet        |
+   |  crops.phenology + embeddings -> crops.classify (LightGBM)    |
+   |  et.eto (FAO-56) + et.kc_model (Kc x ETo, OpenET calibrated)  |
+   |  ledger.water_ledger (volumes, regional ledger, scenario)     |
+   |  validation.area_accuracy / sampling                          |
+   +----------------------------+---------------------------------+
+                                v
+          outputs/tables/*.parquet, outputs/maps, outputs/figures
+                                v
+                 app/streamlit_app.py   and   reports
+```
+
+Decision record: `docs/decisions/ADR-0001-gee-prototype-cog-production.md`.
+
+## 2. Environment
+| Item | Requirement |
+|---|---|
+| OS | Windows 11 (primary), Linux for CI |
+| Python | 3.11 pinned via `.python-version` (supported range 3.11 to 3.12) |
+| Package manager | uv; `uv.lock` committed; no pip, no conda |
+| Earth Engine | `earthengine-api` >= 1.4, Cloud project registered for EE, `EE_PROJECT` in `.env` |
+| Optional extras | `app` (streamlit, folium, streamlit-folium), `dl` (torch, torchgeo, segmentation-models-pytorch) |
+| Dev group | pytest, pytest-cov, ruff, mypy, pre-commit, jupyterlab, jupytext |
+| Hardware | HP ZBook G5 class laptop is enough; DL training optional on Colab or Kaggle GPU |
+
+Setup:
+```powershell
+uv python install 3.11
+uv sync --all-extras --group dev
+copy .env.example .env   # set EE_PROJECT
+uv run earthengine authenticate
+uv run dfwl check-auth
+uv run dfwl check-assets
+```
+
+## 3. Configuration contracts
+* `config/settings.yaml`: CRSs, scales, train/test/transfer years, ban date, cloud thresholds, pivot radius range, irrigation efficiency, seed.
+* `config/aois.yaml`: `training` (TIGER GEOIDs 04012, 04013, 06025) and `transfer` (Saudi bboxes, refined polygons override from `data/external/aois/<id>.geojson`). Each AOI has `utm_epsg` for area and length maths: 32612 (La Paz, Maricopa), 32611 (Imperial), 32637 (Al Jawf, Tabuk, Hail), 32638 (Wadi Ad-Dawasir).
+* `config/downloads.yaml`: reference polygons outside Earth Engine (CSB, FTW), read by `dfwl.reference` (ADR-0002).
+* `config/datasets.yaml`: `ee_id`, `type`, `licence`, `verified`. Modules call `dfwl.config.dataset_id(key)`; no literal asset IDs in code.
+
+## 4. Data processing specification
+
+### 4.1 Optical time series
+* HLS L30 bands B2,B3,B4,B5,B6,B7 and S30 bands B2,B3,B4,B8A,B11,B12 renamed to `blue, green, red, nir, swir1, swir2`.
+* Mask Fmask bits 1 (cloud), 2 (adjacent), 3 (shadow), 4 (snow).
+* Sentinel-2 SR harmonized masked with Cloud Score+ `cs_cdf >= 0.60`, divided by 10,000.
+* Indices: NDVI, EVI, NDMI. HLS scale factor to be confirmed in Week 1 (`scale_factor` argument).
+* Agricultural year: October to September.
+
+### 4.2 Pivot detection
+* Input: seasonal max-NDVI at 30 m (HLS) or 10 m (S2), exported in UTM.
+* Baseline: binarise NDVI >= 0.45, Canny (sigma 2), Hough circles for radius 150 to 900 m, peak threshold 0.35, minimum spacing = minimum radius. Reject circles with vegetated fraction < 0.5.
+* DL option (only if Hough F1 < 0.90): U-Net (ResNet-34 encoder) on 256 x 256 chips, trained on auto-labels (Hough circles with >= 70% CDL cropland and circularity > 0.85); spatial split by tile.
+* Output: `fields.parquet` with `pivot_id, region, year, radius_m, area_ha, hough_score, geometry` (EPSG:4326 stored, area computed in UTM).
+* Reference (no hand labels): USDA Crop Sequence Boundaries polygons in the Arizona AOIs with circularity 4*pi*A/P^2 > 0.85 and area 5 to 260 ha.
+* Metric: object F1 at IoU >= 0.5; area error (%).
+
+### 4.3 Crop classification
+* Classes: `perennial_fodder` (CDL 36 alfalfa, 37 other hay as check), `seasonal_crop` (CDL 22, 24 and other annuals), `fallow` (CDL 61 or max NDVI < 0.3).
+* Label rule: a field gets the CDL class covering >= 70% of its pixels; else excluded.
+* Feature set A: per-field phenology (mean, max, min, amplitude, green fraction, cut peaks per year, diff std) plus harmonic coefficients (3 harmonics).
+* Feature set B: per-field mean of 64 AlphaEarth bands (A00 to A63).
+* Feature set C: A + B. Optional D: Presto or Prithvi-EO-2.0 embeddings.
+* Model: LightGBM (400 trees, learning rate 0.05, seed 42); baseline: transparent rule (`green_fraction >= 0.7 and peaks >= 4`).
+* Validation: GroupKFold (5 folds) on 20 km spatial blocks; temporal hold-out 2024; spatial hold-out Imperial County.
+
+### 4.4 Evapotranspiration
+* US reference ET: gridMET `eto` (mm/day). Outside US: FAO-56 Penman-Monteith from ERA5-Land daily (Tmax, Tmin, dewpoint, net radiation, 10 m wind converted to 2 m) in `dfwl.et.eto`.
+* Model: `ETa = clip(a * NDVI + b, 0, 1.25) * ETo`, fitted on monthly field means where ETo > 0.5 mm/day, target OpenET `et_ensemble_mad`.
+* Challenger: LightGBM regressor on NDVI, NDMI, ETo, AlphaEarth bands.
+* Metrics: RMSE, bias, MAE, R2 at monthly and annual scale; leave-one-county-out.
+* Saudi cross-checks: WaPOR v2 AETI dekadal, Landsat thermal SSEBop-style estimate; report the spread as uncertainty.
+
+### 4.5 Water ledger
+* `volume_m3 = et_mm_year * area_ha * 10 / efficiency`, efficiency 0.85 (sensitivity 0.75, 0.90). Rainfall ignored where CHIRPS annual < 100 mm; otherwise subtract effective rainfall.
+* Aggregation: region x year x crop class: `n_fields, area_ha, volume_m3, volume_mcm, m3_per_ha`.
+* Scenario: savings if perennial area switches to seasonal fodder at 9,000 m3/ha reference.
+* Ban analysis: baseline mean 2023 to 2025 vs 2026 onward; flag that a single post-ban season is preliminary.
+* Context: GRACE/GRACE-FO terrestrial water storage trend per region (about 300 km resolution, not field level).
+
+### 4.6 Saudi validation (zero manual labels)
+No manual labelling is done in this project. Saudi results are validated by agreement
+with independent sources, each computed automatically:
+* Pivot detection vs Fields of The World 2024 to 2025 global boundaries (CC-BY): keep FTW polygons with circularity > 0.85; object F1 at IoU >= 0.5.
+* Crop class vs ESA WorldCereal 2021 seasonal products: share of WorldCereal winter or spring cereal pixels inside fields mapped as `perennial_fodder` (should be low).
+* Optical vs radar: Sentinel-1 VH time series per field; count backscatter drops >= 2 dB between consecutive acquisitions as cut events; fields with >= 4 cut events a year are SAR-perennial; report agreement and Cohen's kappa with the optical class.
+* Literature: Al Jawf pivot count and abstraction volume vs Lopez Valencia et al. (2020).
+* Context: regional GRACE/GRACE-FO storage trend direction vs ledger volume trend.
+* Output: `outputs/tables/agreement_<region>.csv`; every report carries the limitation statement from PRD section 9.
+* `dfwl.validation.area_accuracy.olofsson` stays in the codebase, unused, for a future field-verified sample.
+
+## 5. Interfaces
+
+### 5.1 CLI (`uv run dfwl ...`)
+| Command | Purpose | Status |
+|---|---|---|
+| `info` | List AOIs and key settings | Implemented |
+| `check-auth` | Initialise EE and run a test call | Implemented |
+| `check-assets` | Verify every dataset ID | Implemented |
+| `export-max-ndvi AOI YEAR` | Export max-NDVI COG to Drive | Implemented |
+| `detect-pivots` | Run Hough on an exported tile, write fields.parquet | Week 2 |
+| `extract-features` | Phenology + embeddings per field | Week 3 |
+| `train-classifier` / `predict` | Spatial CV, final model, predictions | Week 3 to 5 |
+| `fit-et` / `apply-et` | Kc model and Saudi application | Week 4 to 5 |
+| `build-ledger` | Regional ledger + scenario tables | Week 6 |
+
+### 5.2 Output schemas
+* `outputs/tables/fields.parquet`: `pivot_id, region, year, area_ha, crop_class, p_perennial, et_mm_year, volume_m3, geometry`.
+* `outputs/tables/regional_ledger.parquet`: `region, year, crop_class, n_fields, area_ha, volume_m3, volume_mcm, m3_per_ha` (read by the app).
+* `outputs/tables/agreement_<region>.csv`: Saudi multi-source agreement table.
+* `outputs/tables/accuracy_us.csv`: pivot F1, crop CV and hold-out scores, ET scores.
+
+## 6. Quality, testing and CI
+* Unit tests (offline): config, Hough on synthetic disks, phenology on synthetic saw-tooth vs wheat curves, FAO-56 magnitude, Kc fit, ledger units, Olofsson identities.
+* Live tests marked `@pytest.mark.gee`, run only with `RUN_GEE_TESTS=1`.
+* `ruff` lint and format, `mypy` advisory, pre-commit hooks (including private-key detection and a 2 MB file limit).
+* GitHub Actions: `uv sync`, `ruff check`, `pytest --cov`.
+* Reproducibility: fixed seed 42, `uv.lock`, every output produced by a CLI command or a numbered notebook.
+
+## 7. Performance and quotas
+* Use batch exports for anything larger than a few thousand features; avoid `getInfo()` on large objects.
+* Export tiles per AOI and year; at 30 m an AOI of 100 x 100 km is about 11 million pixels per band.
+* Sample features with `sampleRegions` on field centroids or reduced field polygons (`reduceRegions`, scale 30) rather than pixel dumps.
+
+## 8. Security and licensing
+* `.env` and service account keys are gitignored; pre-commit `detect-private-key`.
+* Every dataset in `docs/data_licences.md`; GADM excluded.
+* Earth Engine free tier is non-commercial; keep science code `ee`-free so a COG/STAC backend (Planetary Computer, CDSE) can replace it for paid work.
+
+## 9. Open technical questions
+1. HLS v002 scaling in EE (confirm in notebook 01).
+2. Exact OpenET, WaPOR, GRACE and geoBoundaries IDs (`dfwl check-assets`).
+3. Best proxy for the sedimentary shelf boundary.
+4. Whether Saudi alfalfa cut frequency (often 8 to 10 cuts) shifts the phenology thresholds; check against Sentinel-1 cut counts and the literature (no labelled sample exists).

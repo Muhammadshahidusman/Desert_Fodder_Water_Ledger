@@ -1,0 +1,53 @@
+# Global run settings. Override per run with CLI flags where available.
+project_name: desert-fodder-water-ledger
+crs:
+  storage: EPSG:4326        # vector outputs (GeoParquet / GeoJSON)
+  analysis_us: EPSG:32612   # UTM 12N, Arizona default; per-AOI zone is utm_epsg in aois.yaml
+  analysis_sa: EPSG:32637   # UTM 37N default; per-AOI zone is utm_epsg in aois.yaml (Wadi Ad-Dawasir 32638)
+scale_m:
+  optical: 30               # HLS native
+  s2: 10
+  embeddings: 10            # AlphaEarth native
+  et: 30                    # OpenET native
+years:
+  train: [2019, 2020, 2021, 2022, 2023]
+  test: [2024]              # temporal hold-out year
+  transfer: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+ban:
+  effective_date: "2026-11-16"   # Saudi perennial fodder ban, sedimentary shelf
+  baseline_years: [2023, 2024, 2025]
+seasons:
+  # Agricultural year used for phenology features (Oct-Sep covers winter wheat and alfalfa cuts)
+  start_month: 10
+  end_month: 9
+cloud:
+  s2_cloudscore_threshold: 0.60   # Cloud Score+ cs_cdf, keep pixels >= threshold
+  hls_fmask_bits_masked: [1, 2, 3, 4]  # cloud, adjacent, shadow, snow
+pivots:
+  min_radius_m: 150
+  max_radius_m: 900
+  min_peak_ndvi: 0.45
+reference:
+  # Circular reference fields (CSB in the US, FTW in Saudi Arabia). TRD 4.2 and 4.6.
+  min_circularity: 0.85     # 4*pi*A/P^2, computed in UTM
+  min_area_ha: 5
+  max_area_ha: 260
+  # CSB: a field counts as active in year Y if its CDL code that year is not in this list
+  # (0 background, 61 fallow/idle, 63-65 forest/shrub/barren, 81-195 non-crop cover).
+  csb_inactive_codes: [0, 61, 63, 64, 65, 81, 82, 83, 87, 88, 92, 111, 112, 121, 122, 123, 124, 131, 141, 142, 143, 152, 176, 190, 195]
+  csb_page_size: 2000       # ArcGIS FeatureServer maxRecordCount
+  # FTW: keep polygons with confidence >= this (0-100 scale; FTW recommends 69) or null.
+  ftw_min_confidence: 69
+  ftw_years: [2024, 2025]
+scoring:
+  iou_threshold: 0.5        # object match for pivot F1
+  min_vegetated_fraction: 0.5   # drop Hough circles below this share of NDVI >= min_peak_ndvi
+aoi_refine:
+  year: 2023
+  ndvi_threshold: 0.45
+  scale_m: 300              # coarse reduceRegion / reduceToVectors scale
+  buffer_m: 2000
+  min_pixels: 50            # fewer vegetated pixels than this flags the AOI as empty
+irrigation:
+  center_pivot_efficiency: 0.85   # assumption, report sensitivity 0.75 to 0.90
+random_seed: 42

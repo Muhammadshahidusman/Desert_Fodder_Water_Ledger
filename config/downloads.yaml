@@ -1,0 +1,28 @@
+# Open datasets NOT in the Earth Engine catalog. Read by dfwl.reference into
+# data/external/. Only the AOIs are fetched, never the full national or country file.
+crop_sequence_boundaries:
+  provider: USDA NASS
+  release: CSB 2018-2025 rev23 (edition 2025, published 2026-03-27)
+  url: https://www.nass.usda.gov/research-and-science/crop-sequence-boundaries
+  # Official NASS ArcGIS FeatureServer of the same release; queried per county
+  # (statefips + cntyfips) so the 3.76 GB national zip is not needed.
+  service_url: https://pdi.scinet.usda.gov/hosting/rest/services/Hosted/Crop_Sequence_Boundaries_2025/FeatureServer/0
+  bulk_url: https://www.nass.usda.gov/sites/default/files/Research_and_Science/Crop-Sequence-Boundaries/datasets/NationalCSB_2018-2025_rev23.zip
+  bulk_size_bytes: 3758023527
+  format: ArcGIS FeatureServer GeoJSON (bulk file is an Esri file geodatabase, Albers EPSG:5070-like)
+  licence: Public domain ("considered public domain and free to redistribute", NASS metadata)
+  use: US pivot reference polygons (circularity >= 0.85, 5 to 260 ha) for pivot F1
+  target: data/external/csb/
+  verified: true
+fields_of_the_world_global:
+  provider: Fields of The World (Taylor Geospatial Institute, Microsoft AI for Good and partners)
+  release: FTW global predictions, PRUE model, alpha results-by-admin-conf, years 2024 and 2025
+  url: https://source.coop/ftw/global-data
+  # Saudi Arabia country partition (1,454,016,796 bytes). Read with HTTP range
+  # requests and a bbox filter, so only the AOI row groups are downloaded.
+  parquet_url: https://data.source.coop/ftw/global-data/predictions/vectors/alpha/results-by-admin-conf/admin:country_code=SA/Saudi_Arabia.parquet
+  format: fiboa GeoParquet (EPSG:4326), columns id, geometry, bbox, metrics:area, metrics:perimeter, determination:datetime, confidence
+  licence: CC-BY 4.0 (attribute Taylor Geospatial Institute and Microsoft AI for Good Research Lab)
+  use: Saudi pivot agreement check (circularity >= 0.85, 5 to 260 ha, confidence >= 69 or null)
+  target: data/external/ftw/
+  verified: true
