@@ -94,13 +94,13 @@ Sequence Boundaries and Fields of The World. Full licence table:
 ## 9. Timeline (8 weeks) and status
 | Week | Milestone | Exit criteria | Status |
 |---|---|---|---|
-| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | In progress: env, repo, reference fields (CSB, FTW), `detect-pivots` and `score-pivots` done; asset check, HLS scale, AOI refinement and La Paz export wait for `EE_PROJECT` |
-| 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | Not started |
-| 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | Not started |
-| 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | Not started |
-| 5 | Saudi transfer | 2017 to 2026 inventory; agreement table (FTW, WorldCereal, S1, literature) | Not started |
-| 6 | Water ledger | Regional ledger, ban before/after, WaPOR and GRACE cross-checks | Not started |
-| 7 | App and hardening | Streamlit app deployed; tests and CI; model card | Not started |
+| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | Done, except FTW Saudi download still running (CSB done, FTW counts pending) |
+| 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | In progress: detection and scoring code tested; needs max-NDVI exports and a US reference decision (TRD 9.5) |
+| 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | In progress: benchmark code tested on synthetic data; needs field table exports |
+| 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | In progress: Kc fit code tested on synthetic data; needs field ET exports |
+| 5 | Saudi transfer | 2017 to 2026 inventory; agreement table (FTW, WorldCereal, S1, literature) | In progress: inventory and agreement code tested; needs Saudi exports |
+| 6 | Water ledger | Regional ledger, ban before/after, WaPOR and GRACE cross-checks | In progress: ledger code tested; GRACE trend done; WaPOR cross-check not started |
+| 7 | App and hardening | Streamlit app deployed; tests and CI; model card | In progress: app and tests done; not deployed; CI not yet run (no remote) |
 | 8 | Launch | Write-up, client brief (with Arabic summary), video, outreach | Not started |
 
 Fallback for a 4 to 5 week budget: drop F4, F6 and Sentinel-1 features; keep the

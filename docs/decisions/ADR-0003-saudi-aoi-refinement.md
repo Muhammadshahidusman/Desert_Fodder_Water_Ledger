@@ -31,6 +31,14 @@ Checks at 300 m on the 2023 max-NDVI showed two problems.
 * Every run reports vegetated pixels in a 20 km ring outside the bbox and flags the
   AOI when the ring holds more than 10% of the inside count.
 
+## Result (2026-12-14, sample years, 300 m)
+| AOI | Vegetated pixels | Refined km2 | Bbox km2 | Outside-ring share |
+|---|---|---|---|---|
+| sa_al_jawf | 40,992 | 9,546 | 20,521 | 4% |
+| sa_tabuk | 10,005 | 3,995 | 23,444 | 9% |
+| sa_hail | 24,349 | 8,212 | 28,496 | 21% (flagged) |
+| sa_wadi_ad_dawasir | 21,581 | 7,057 | 21,022 | 3% |
+
 ## Consequences
 * Earth Engine exports shrink by 2 to 6 times compared with the bbox.
 * Hail still spills east into the Al-Qassim pivot belt after widening (21% in the 2023
