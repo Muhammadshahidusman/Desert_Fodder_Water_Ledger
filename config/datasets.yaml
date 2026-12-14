@@ -109,7 +109,7 @@ dynamic_world:
   licence: CC-BY 4.0
   verified: true
 us_counties:
-  ee_id: TIGER/2018/Counties
+  ee_id: TIGER/2026/Counties
   type: FeatureCollection
   licence: Public domain (US Census)
   verified: true

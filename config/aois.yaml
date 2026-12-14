@@ -6,19 +6,19 @@
 training:
   - id: az_la_paz
     name: La Paz County, Arizona
-    source: TIGER/2018/Counties
+    source: TIGER/2026/Counties
     geoid: "04012"
     role: train
     utm_epsg: 32612
   - id: az_maricopa
     name: Maricopa County, Arizona
-    source: TIGER/2018/Counties
+    source: TIGER/2026/Counties
     geoid: "04013"
     role: train
     utm_epsg: 32612
   - id: ca_imperial
     name: Imperial County, California
-    source: TIGER/2018/Counties
+    source: TIGER/2026/Counties
     geoid: "06025"
     role: spatial_holdout
     utm_epsg: 32611
