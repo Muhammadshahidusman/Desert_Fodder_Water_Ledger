@@ -21,6 +21,9 @@ class PivotScore:
     f1: float
     iou_threshold: float
     median_area_error_pct: float
+    pred_median_area_ha: float = float("nan")
+    ref_median_area_ha: float = float("nan")
+    ref_median_best_iou: float = float("nan")  # diagnostic: best IoU of each ref, median
 
     def as_dict(self) -> dict[str, float | int]:
         return asdict(self)
@@ -63,6 +66,23 @@ def match_pivots(
     return matches
 
 
+def best_iou_per_ref(pred: gpd.GeoDataFrame, ref: gpd.GeoDataFrame, metric_crs: str) -> float:
+    """Median over reference fields of the best IoU with any prediction (0 if none)."""
+    if ref.empty:
+        return float("nan")
+    best = np.zeros(len(ref))
+    if not pred.empty:
+        p = pred.to_crs(metric_crs).geometry.reset_index(drop=True)
+        r = ref.to_crs(metric_crs).geometry.reset_index(drop=True)
+        pi, ri = r.sindex.query(p, predicate="intersects")
+        if len(pi):
+            pg, rg = p.iloc[pi].to_numpy(), r.iloc[ri].to_numpy()
+            inter = shapely.area(shapely.intersection(pg, rg))
+            union = shapely.area(shapely.union(pg, rg))
+            np.maximum.at(best, ri, np.where(union > 0, inter / union, 0.0))
+    return float(np.median(best))
+
+
 def score_pivots(
     pred: gpd.GeoDataFrame, ref: gpd.GeoDataFrame, metric_crs: str, iou_threshold: float = 0.5
 ) -> PivotScore:
@@ -81,7 +101,12 @@ def score_pivots(
         med = float(np.median(err))
     else:
         med = float("nan")
+    pa_ha = pred.to_crs(metric_crs).geometry.area.to_numpy() / 1e4 if len(pred) else []
+    ra_ha = ref.to_crs(metric_crs).geometry.area.to_numpy() / 1e4 if len(ref) else []
     return PivotScore(
+        pred_median_area_ha=float(np.median(pa_ha)) if len(pa_ha) else float("nan"),
+        ref_median_area_ha=float(np.median(ra_ha)) if len(ra_ha) else float("nan"),
+        ref_median_best_iou=best_iou_per_ref(pred, ref, metric_crs),
         n_pred=len(pred),
         n_ref=len(ref),
         tp=tp,

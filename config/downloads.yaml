@@ -30,3 +30,11 @@ fields_of_the_world_global:
   target: data/external/ftw/
   # URL, size, licence and extraction for the 4 Saudi AOIs confirmed 2026-12-14.
   verified: true
+  # US state partitions: US pivot reference (TRD 9.5, owner decision 2026-12-14: FTW
+  # replaces CSB circles, which keep only 7 to 44 fields per county). Downloaded whole.
+  us_partition_url: https://data.source.coop/ftw/global-data/predictions/vectors/alpha/results-by-admin-conf/admin:country_code=US/{partition}.parquet
+  us_local_dir: data/external/ftw/raw
+  us_size_bytes:
+    US_AZ: 422878951
+    US_CA: 629136095
+  us_verified: false

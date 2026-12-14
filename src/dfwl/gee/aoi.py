@@ -28,3 +28,13 @@ def aoi_geometry(aoi_id: str) -> ee.Geometry:
         w, s, e, n = rec["bbox"]
         return ee.Geometry.Rectangle([w, s, e, n], proj="EPSG:4326", geodesic=False)
     raise ValueError(f"AOI '{aoi_id}' has neither geoid nor bbox")
+
+
+def county_geojson(aoi_id: str, simplify_m: float = 30.0) -> dict:
+    """GeoJSON (EPSG:4326) of a US AOI's TIGER county, simplified. One small getInfo."""
+    rec = find_aoi(aoi_id)
+    if "geoid" not in rec:
+        raise ValueError(f"{aoi_id} has no county GEOID")
+    counties = ee.FeatureCollection(dataset_id("us_counties"))
+    geom = counties.filter(ee.Filter.eq("GEOID", rec["geoid"])).geometry()
+    return geom.simplify(maxError=simplify_m).getInfo()

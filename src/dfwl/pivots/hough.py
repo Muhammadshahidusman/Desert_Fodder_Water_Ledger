@@ -69,3 +69,33 @@ def circle_vegetation_fraction(ndvi_max: np.ndarray, c: Circle, min_ndvi: float 
     if not inside.any():
         return 0.0
     return float((np.nan_to_num(ndvi_max[inside]) >= min_ndvi).mean())
+
+
+def circle_ring_fraction(
+    ndvi_max: np.ndarray, c: Circle, min_ndvi: float = 0.45, inner: float = 1.1, outer: float = 1.3
+) -> float:
+    """Vegetated share of the annulus just outside the circle (inner*r to outer*r).
+
+    A real pivot has bare or different ground around it; a circle fitted inside a large
+    field or at a rectangle corner has vegetation on both sides of its edge.
+    """
+    yy, xx = np.ogrid[: ndvi_max.shape[0], : ndvi_max.shape[1]]
+    d2 = (yy - c.row) ** 2 + (xx - c.col) ** 2
+    ring = (d2 > (inner * c.radius_px) ** 2) & (d2 <= (outer * c.radius_px) ** 2)
+    if not ring.any():
+        return 1.0
+    return float((np.nan_to_num(ndvi_max[ring]) >= min_ndvi).mean())
+
+
+def suppress_overlaps(circles: list[Circle], max_centre_ratio: float = 0.8) -> list[Circle]:
+    """Greedy non-maximum suppression: drop a circle whose centre is closer than
+    max_centre_ratio * (r1 + r2) to a higher-scoring kept circle. Pivots do not overlap."""
+    kept: list[Circle] = []
+    for c in sorted(circles, key=lambda k: -k.score):
+        if all(
+            (c.row - k.row) ** 2 + (c.col - k.col) ** 2
+            >= (max_centre_ratio * (c.radius_px + k.radius_px)) ** 2
+            for k in kept
+        ):
+            kept.append(c)
+    return kept

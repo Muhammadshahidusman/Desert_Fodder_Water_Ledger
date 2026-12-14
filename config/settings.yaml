@@ -34,6 +34,15 @@ pivots:
   min_radius_m: 150
   max_radius_m: 900
   min_peak_ndvi: 0.45
+  hough_threshold: 0.35     # share of a perfect circle's edge votes
+  min_ring_contrast: 0.3    # inside vegetated share minus share in the ring just outside
+  ring: [1.1, 1.3]          # ring radii as multiples of the circle radius
+  max_centre_ratio: 0.8     # NMS: drop circles with centre distance < ratio * (r1 + r2)
+  # `dfwl tune-pivots` grid. Calibrate on training AOIs (La Paz, Maricopa) only.
+  tune_grid:
+    threshold: [0.35, 0.5, 0.65]
+    min_radius_m: [150, 250, 350]
+    min_ring_contrast: [0.3, 0.5]
 reference:
   # Circular reference fields (CSB in the US, FTW in Saudi Arabia). TRD 4.2 and 4.6.
   min_circularity: 0.85     # 4*pi*A/P^2, computed in UTM
@@ -50,6 +59,7 @@ reference:
   # FTW: keep polygons with confidence >= this (0-100 scale; FTW recommends 69) or null.
   ftw_min_confidence: 69
   ftw_years: [2024, 2025]
+  us_source: ftw            # US pivot reference: ftw (default, TRD 9.5) or csb
 scoring:
   iou_threshold: 0.5        # object match for pivot F1
   min_vegetated_fraction: 0.5   # drop Hough circles below this share of NDVI >= min_peak_ndvi

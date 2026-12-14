@@ -174,10 +174,30 @@ def refine_aois(
     console.print(t)
 
 
+def _county(aoi_id: str) -> dict:
+    """TIGER county polygon of a US AOI, cached in data/external/aois/county_<id>.geojson."""
+    path = DATA_DIR / "external" / "aois" / f"county_{aoi_id}.geojson"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    from dfwl.gee.aoi import county_geojson
+    from dfwl.gee.auth import init_ee
+
+    init_ee()
+    gj = county_geojson(aoi_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(gj), encoding="utf-8")
+    return gj
+
+
 @app.command("fetch-reference")
-def fetch_reference(aoi_ids: list[str] = typer.Argument(None)) -> None:
-    """Fetch CSB (US) or FTW (Saudi) polygons per AOI and keep circular fields."""
+def fetch_reference(
+    aoi_ids: list[str] = typer.Argument(None),
+    us_source: str = typer.Option(None, help="US reference: ftw or csb (default from settings)"),
+) -> None:
+    """Fetch FTW (Saudi and, by default, US) or CSB (US) polygons; keep circular fields."""
     from dfwl.reference import build_csb_reference, build_ftw_reference
+
+    us_source = us_source or settings()["reference"].get("us_source", "csb")
 
     ids = aoi_ids or [r["id"] for g in ("training", "transfer") for r in aois().get(g, [])]
     t = Table(title="Circular reference fields")
@@ -185,13 +205,18 @@ def fetch_reference(aoi_ids: list[str] = typer.Argument(None)) -> None:
         t.add_column(col)
     for aoi_id in ids:
         is_us = "geoid" in find_aoi(aoi_id)
-        circ = build_csb_reference(aoi_id) if is_us else build_ftw_reference(aoi_id)
+        if is_us and us_source == "csb":
+            circ, src = build_csb_reference(aoi_id), "CSB"
+        elif is_us:
+            circ, src = build_ftw_reference(aoi_id, polygon_geojson=_county(aoi_id)), "FTW"
+        else:
+            circ, src = build_ftw_reference(aoi_id), "FTW"
         med = f"{circ['area_ha'].median():.1f}" if len(circ) else "n/a"
         per_year = "n/a"
         if "year" in circ.columns and len(circ):
             counts = circ["year"].value_counts().sort_index()
             per_year = ", ".join(f"{int(y)}: {n}" for y, n in counts.items())
-        t.add_row(aoi_id, "CSB" if is_us else "FTW", str(len(circ)), per_year, med)
+        t.add_row(aoi_id, src, str(len(circ)), per_year, med)
     console.print(t)
 
 
@@ -245,6 +270,38 @@ def score_pivots_cmd(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(row, indent=2), encoding="utf-8")
     console.print_json(data=row)
+
+
+@app.command("tune-pivots")
+def tune_pivots(
+    tif: Path = typer.Argument(..., exists=True, help="Local max-NDVI GeoTIFF (UTM)"),
+    aoi_id: str = typer.Argument(...),
+    year: int = typer.Argument(...),
+    ref: Path = typer.Option(None, help="Circular reference GeoParquet (default per AOI)"),
+    tile_px: int = typer.Option(1024),
+) -> None:
+    """Grid search of detector settings (settings pivots.tune_grid) by object F1."""
+    import geopandas as gpd
+
+    from dfwl.pivots.pipeline import tune_detector
+    from dfwl.reference import reference_path
+
+    if find_aoi(aoi_id).get("role") not in ("train", None):
+        raise typer.BadParameter(f"{aoi_id} is not a training AOI; calibrate on training AOIs")
+    ref_gdf = gpd.read_parquet(ref or reference_path(aoi_id))
+    if "year" in ref_gdf.columns and len(ref_gdf):
+        ref_year = min(set(ref_gdf["year"]), key=lambda y: (abs(int(y) - year), -int(y)))
+        ref_gdf = ref_gdf.loc[ref_gdf["year"] == ref_year]
+    df = tune_detector(
+        tif, aoi_id, year, ref_gdf, settings()["pivots"]["tune_grid"], tile_px=tile_px
+    )
+    out = OUTPUT_DIR / "tables" / f"pivot_tuning_{aoi_id}_{year}.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    keep = [c for c in df.columns if c in settings()["pivots"]["tune_grid"]]
+    keep += ["n_pred", "n_ref", "tp", "precision", "recall", "f1", "pred_median_area_ha"]
+    console.print(df[keep].head(8).round(3).to_string(index=False))
+    console.print(f"-> {out}")
 
 
 # ---------------------------------------------------------------- Weeks 3 to 6

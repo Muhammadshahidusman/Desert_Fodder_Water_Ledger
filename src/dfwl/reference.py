@@ -221,13 +221,37 @@ def fetch_ftw_bbox(
     return gdf
 
 
+def ftw_us_source(partition: str) -> str:
+    """Local FTW US state file if fully downloaded, else its URL (HTTP range reads)."""
+    cfg = downloads()["fields_of_the_world_global"]
+    local = DATA_DIR.parent / cfg["us_local_dir"] / f"{partition}.parquet"
+    if local.exists() and local.stat().st_size == cfg["us_size_bytes"].get(partition):
+        return local.as_posix()
+    return cfg["us_partition_url"].format(partition=partition)
+
+
+def clip_to_polygon(gdf: gpd.GeoDataFrame, polygon_geojson: dict[str, Any]) -> gpd.GeoDataFrame:
+    """Keep features whose representative point lies inside the polygon (EPSG:4326)."""
+    poly = shapely.geometry.shape(polygon_geojson)
+    inside = gdf.geometry.representative_point().within(poly)
+    return gdf.loc[inside.to_numpy()].copy()
+
+
 def build_ftw_reference(
-    aoi_id: str, out_dir: Path | None = None, *, refresh: bool = False
+    aoi_id: str,
+    out_dir: Path | None = None,
+    *,
+    refresh: bool = False,
+    polygon_geojson: dict[str, Any] | None = None,
 ) -> gpd.GeoDataFrame:
-    """Fetch FTW inside a Saudi AOI bbox (or reuse the cached raw file), keep circles."""
+    """Fetch FTW in an AOI (or reuse the cached raw file) and keep circular fields.
+
+    Saudi AOIs use their bbox and the Saudi file. US AOIs pass `polygon_geojson` (the
+    TIGER county); FTW is read from the AOI's state partition and clipped to it.
+    """
     rec = find_aoi(aoi_id)
-    if "bbox" not in rec:
-        raise ValueError(f"{aoi_id} has no bbox")
+    if polygon_geojson is None and "bbox" not in rec:
+        raise ValueError(f"{aoi_id} has no bbox; pass polygon_geojson")
     ref = settings()["reference"]
     out_dir = out_dir or DATA_DIR / "external" / "ftw"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -235,8 +259,15 @@ def build_ftw_reference(
     if raw_path.exists() and not refresh:
         raw = gpd.read_parquet(raw_path)
     else:
-        raw = fetch_ftw_bbox(rec["bbox"], min_confidence=ref["ftw_min_confidence"])
+        if polygon_geojson is not None:
+            bbox = list(shapely.geometry.shape(polygon_geojson).bounds)
+            src = ftw_us_source(rec["ftw_partition"]) if "ftw_partition" in rec else None
+        else:
+            bbox, src = rec["bbox"], None
+        raw = fetch_ftw_bbox(bbox, source_url=src, min_confidence=ref["ftw_min_confidence"])
         raw = raw.loc[raw["year"].isin(ref["ftw_years"])]
+        if polygon_geojson is not None:
+            raw = clip_to_polygon(raw, polygon_geojson)
         raw.to_parquet(raw_path)
     circ = circular_fields_from_config(raw, crs=aoi_utm(aoi_id), source="ftw")
     circ = circ.assign(region=aoi_id)
@@ -247,6 +278,6 @@ def build_ftw_reference(
 def reference_path(aoi_id: str) -> Path:
     """Path of the circular reference GeoParquet for an AOI (CSB or FTW)."""
     rec = find_aoi(aoi_id)
-    if "geoid" in rec:
+    if "geoid" in rec and settings()["reference"].get("us_source", "csb") == "csb":
         return DATA_DIR / "external" / "csb" / f"csb_circular_{aoi_id}.parquet"
     return DATA_DIR / "external" / "ftw" / f"ftw_circular_{aoi_id}.parquet"

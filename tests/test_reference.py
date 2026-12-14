@@ -82,3 +82,33 @@ def test_pixel_traced_circle_needs_simplify():
     assert smooth.iloc[1] == pytest.approx(math.pi / 4, abs=0.01)  # square unchanged
     out = circular_fields(gdf, crs=UTM, simplify_m=30)
     assert list(out["name"]) == ["pixel_circle"]
+
+
+def test_clip_to_polygon_keeps_inside_fields():
+    from shapely.geometry import mapping
+
+    from dfwl.reference import clip_to_polygon
+
+    gdf = gpd.GeoDataFrame(
+        {"id": [1, 2]},
+        geometry=[Point(-114.2, 33.8).buffer(0.002), Point(-110.0, 33.8).buffer(0.002)],
+        crs="EPSG:4326",
+    )
+    out = clip_to_polygon(gdf, mapping(box(-114.7, 33.0, -113.3, 34.3)))
+    assert out["id"].tolist() == [1]
+
+
+def test_ftw_us_source_falls_back_to_url(monkeypatch, tmp_path):
+    import dfwl.reference as ref
+
+    monkeypatch.setattr(ref, "DATA_DIR", tmp_path / "data")
+    src = ref.ftw_us_source("US_AZ")
+    assert src.startswith("https://") and src.endswith("US_AZ.parquet")
+
+
+def test_us_reference_path_follows_settings():
+    from dfwl.config import settings
+    from dfwl.reference import reference_path
+
+    expected = "ftw" if settings()["reference"]["us_source"] == "ftw" else "csb"
+    assert reference_path("az_la_paz").parent.name == expected

@@ -8,18 +8,21 @@ training:
     name: La Paz County, Arizona
     source: TIGER/2026/Counties
     geoid: "04012"
+    ftw_partition: US_AZ   # FTW state file for the US pivot reference
     role: train
     utm_epsg: 32612
   - id: az_maricopa
     name: Maricopa County, Arizona
     source: TIGER/2026/Counties
     geoid: "04013"
+    ftw_partition: US_AZ   # FTW state file for the US pivot reference
     role: train
     utm_epsg: 32612
   - id: ca_imperial
     name: Imperial County, California
     source: TIGER/2026/Counties
     geoid: "06025"
+    ftw_partition: US_CA   # FTW state file for the US pivot reference
     role: spatial_holdout
     utm_epsg: 32611
 transfer:

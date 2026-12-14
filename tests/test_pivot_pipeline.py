@@ -128,3 +128,33 @@ def test_cli_detect_and_score(tmp_path):
     )
     assert r2.exit_code == 0, r2.output
     assert '"f1": 1.0' in r2.output
+
+
+def test_rectangles_and_blocks_give_no_false_circles():
+    """Rectangular fields and a large vegetated block must not yield circles (La Paz FP mode)."""
+    img = _raster(shape=(400, 400))
+    img[300:390, 10:200] = 0.75  # large block: small circles fit everywhere inside it
+    for r0, c0 in [(20, 300), (80, 300), (140, 300)]:  # 600 m x 900 m rectangles
+        img[r0 : r0 + 20, c0 : c0 + 30] = 0.75
+    circles = detect_circles_tiled(
+        img,
+        PX,
+        min_radius_m=150,
+        max_radius_m=900,
+        min_ndvi=0.45,
+        min_vegetated_fraction=0.5,
+        tile_px=400,
+    )
+    centres = sorted((round(c.row), round(c.col)) for c in circles)
+    assert len(circles) == len(CENTRES), centres
+
+
+def test_tune_detector_ranks_by_f1(tmp_path):
+    from dfwl.pivots.pipeline import tune_detector
+
+    tif = _write_tif(tmp_path / "ndvi.tif", _raster())
+    grid = {"threshold": [0.35, 0.95], "min_radius_m": [150]}
+    df = tune_detector(tif, "az_la_paz", 2023, _truth_gdf(), grid, tile_px=280)
+    assert len(df) == 2
+    assert df.loc[0, "threshold"] == 0.35 and df.loc[0, "f1"] == 1.0
+    assert df["f1"].is_monotonic_decreasing
