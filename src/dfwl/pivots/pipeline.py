@@ -152,6 +152,7 @@ def tune_detector(
     grid: dict[str, list[Any]],
     *,
     tile_px: int = 1024,
+    ref_all: gpd.GeoDataFrame | None = None,
 ) -> pd.DataFrame:
     """Object F1 against `ref` for every combination of detector parameters in `grid`.
 
@@ -174,5 +175,6 @@ def tune_detector(
             ndvi, abs(transform.a), tile_px=tile_px, **detector_params(**over)
         )
         pred = circles_to_fields(circles, transform, crs, aoi_id, year)
-        rows.append({**over, **score_pivots(pred, ref, utm, iou).as_dict()})
-    return pd.DataFrame(rows).sort_values("f1", ascending=False, ignore_index=True)
+        rows.append({**over, **score_pivots(pred, ref, utm, iou, ref_all).as_dict()})
+    key = "f1" if ref_all is None else "f1_mixed"
+    return pd.DataFrame(rows).sort_values(key, ascending=False, ignore_index=True)

@@ -85,6 +85,28 @@ def circular_fields(
     return out.loc[keep].copy()
 
 
+def circularity_summary(raw: gpd.GeoDataFrame, crs: str, source: str) -> dict[str, float]:
+    """Counts and circularity quantiles of all polygons inside the area range."""
+    ref = settings()["reference"]
+    if raw.empty:
+        return {"n_all": 0, "n_in_area": 0, "circ_q50": float("nan"), "circ_q90": float("nan")}
+    allc = circular_fields(
+        raw,
+        0.0,
+        ref["min_area_ha"],
+        ref["max_area_ha"],
+        crs=crs,
+        simplify_m=ref[f"{source}_simplify_m"],
+    )
+    c = allc["circularity"]
+    return {
+        "n_all": len(raw),
+        "n_in_area": len(allc),
+        "circ_q50": float(c.quantile(0.5)) if len(c) else float("nan"),
+        "circ_q90": float(c.quantile(0.9)) if len(c) else float("nan"),
+    }
+
+
 def circular_fields_from_config(
     gdf: gpd.GeoDataFrame, crs: str | int | None = None, source: str = "csb"
 ) -> gpd.GeoDataFrame:
@@ -176,6 +198,7 @@ def build_csb_reference(
     circ = circular_fields_from_config(raw, crs=aoi_utm(aoi_id), source="csb")
     circ = circ.assign(region=aoi_id)
     circ.to_parquet(out_dir / f"csb_circular_{aoi_id}.parquet")
+    circ.attrs["summary"] = circularity_summary(raw, aoi_utm(aoi_id), "csb")
     return circ
 
 
@@ -272,7 +295,28 @@ def build_ftw_reference(
     circ = circular_fields_from_config(raw, crs=aoi_utm(aoi_id), source="ftw")
     circ = circ.assign(region=aoi_id)
     circ.to_parquet(out_dir / f"ftw_circular_{aoi_id}.parquet")
+    circ.attrs["summary"] = circularity_summary(raw, aoi_utm(aoi_id), "ftw")
     return circ
+
+
+def reference_all_fields(aoi_id: str, year: int) -> gpd.GeoDataFrame | None:
+    """All cached reference fields of an AOI in the area range, nearest year to YEAR.
+
+    Used for shape-tolerant precision. None if the raw file is missing.
+    """
+    circ_path = reference_path(aoi_id)
+    src = circ_path.parent.name  # csb or ftw
+    raw_path = circ_path.parent / f"{src}_all_{aoi_id}.parquet"
+    if not raw_path.exists():
+        return None
+    raw = gpd.read_parquet(raw_path)
+    if src == "csb" and f"cdl{year}" in raw.columns:
+        raw = csb_active_in_year(raw, year)
+    if "year" in raw.columns and len(raw):
+        ref_year = min(set(raw["year"]), key=lambda y: (abs(int(y) - year), -int(y)))
+        raw = raw.loc[raw["year"] == ref_year]
+    ref = settings()["reference"]
+    return circular_fields(raw, 0.0, ref["min_area_ha"], ref["max_area_ha"], crs=aoi_utm(aoi_id))
 
 
 def reference_path(aoi_id: str) -> Path:

@@ -158,3 +158,16 @@ def test_tune_detector_ranks_by_f1(tmp_path):
     assert len(df) == 2
     assert df.loc[0, "threshold"] == 0.35 and df.loc[0, "f1"] == 1.0
     assert df["f1"].is_monotonic_decreasing
+
+
+def test_precision_against_all_fields_tolerates_square_reference():
+    from shapely.geometry import box
+
+    truth = _truth_gdf().to_crs(UTM)
+    squares = gpd.GeoDataFrame(geometry=[box(*g.bounds) for g in truth.geometry], crs=UTM).to_crs(
+        "EPSG:4326"
+    )
+    res = score_pivots(_truth_gdf(), _truth_gdf().iloc[:2], UTM, 0.5, ref_all=squares)
+    assert res.precision_all_fields == 1.0  # circle vs its bounding square: IoU 0.785
+    assert res.recall == 1.0 and res.f1_mixed == 1.0
+    assert res.precision == 0.5  # strict precision vs the 2 circular refs only

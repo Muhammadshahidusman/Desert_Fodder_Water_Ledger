@@ -201,7 +201,16 @@ def fetch_reference(
 
     ids = aoi_ids or [r["id"] for g in ("training", "transfer") for r in aois().get(g, [])]
     t = Table(title="Circular reference fields")
-    for col in ("aoi", "source", "n_circular", "per_year", "median_area_ha"):
+    for col in (
+        "aoi",
+        "source",
+        "n_all",
+        "n_in_area",
+        "circ_q50/q90",
+        "n_circular",
+        "per_year",
+        "median_area_ha",
+    ):
         t.add_column(col)
     for aoi_id in ids:
         is_us = "geoid" in find_aoi(aoi_id)
@@ -216,7 +225,18 @@ def fetch_reference(
         if "year" in circ.columns and len(circ):
             counts = circ["year"].value_counts().sort_index()
             per_year = ", ".join(f"{int(y)}: {n}" for y, n in counts.items())
-        t.add_row(aoi_id, src, str(len(circ)), per_year, med)
+        s = circ.attrs.get("summary", {})
+        q = f"{s.get('circ_q50', float('nan')):.2f}/{s.get('circ_q90', float('nan')):.2f}"
+        t.add_row(
+            aoi_id,
+            src,
+            str(s.get("n_all", "")),
+            str(s.get("n_in_area", "")),
+            q,
+            str(len(circ)),
+            per_year,
+            med,
+        )
     console.print(t)
 
 
@@ -252,7 +272,7 @@ def score_pivots_cmd(
 
     from dfwl.pivots.pipeline import fields_path
     from dfwl.pivots.score import score_pivots
-    from dfwl.reference import csb_active_in_year, reference_path
+    from dfwl.reference import csb_active_in_year, reference_all_fields, reference_path
 
     pred_gdf = gpd.read_parquet(pred or fields_path(aoi_id, year))
     ref_gdf = gpd.read_parquet(ref or reference_path(aoi_id))
@@ -264,7 +284,8 @@ def score_pivots_cmd(
         ref_gdf = ref_gdf.loc[ref_gdf["year"] == ref_year]
         console.print(f"Reference year: {ref_year}")
     utm = f"EPSG:{find_aoi(aoi_id)['utm_epsg']}"
-    res = score_pivots(pred_gdf, ref_gdf, utm, settings()["scoring"]["iou_threshold"])
+    ref_all = None if ref else reference_all_fields(aoi_id, year)
+    res = score_pivots(pred_gdf, ref_gdf, utm, settings()["scoring"]["iou_threshold"], ref_all)
     row = {"region": aoi_id, "year": year, **res.as_dict()}
     out = out or OUTPUT_DIR / "tables" / f"pivot_score_{aoi_id}_{year}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -284,7 +305,7 @@ def tune_pivots(
     import geopandas as gpd
 
     from dfwl.pivots.pipeline import tune_detector
-    from dfwl.reference import reference_path
+    from dfwl.reference import reference_all_fields, reference_path
 
     if find_aoi(aoi_id).get("role") not in ("train", None):
         raise typer.BadParameter(f"{aoi_id} is not a training AOI; calibrate on training AOIs")
@@ -292,14 +313,14 @@ def tune_pivots(
     if "year" in ref_gdf.columns and len(ref_gdf):
         ref_year = min(set(ref_gdf["year"]), key=lambda y: (abs(int(y) - year), -int(y)))
         ref_gdf = ref_gdf.loc[ref_gdf["year"] == ref_year]
-    df = tune_detector(
-        tif, aoi_id, year, ref_gdf, settings()["pivots"]["tune_grid"], tile_px=tile_px
-    )
+    ref_all = None if ref else reference_all_fields(aoi_id, year)
+    grid = settings()["pivots"]["tune_grid"]
+    df = tune_detector(tif, aoi_id, year, ref_gdf, grid, tile_px=tile_px, ref_all=ref_all)
     out = OUTPUT_DIR / "tables" / f"pivot_tuning_{aoi_id}_{year}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
     keep = [c for c in df.columns if c in settings()["pivots"]["tune_grid"]]
-    keep += ["n_pred", "n_ref", "tp", "precision", "recall", "f1", "pred_median_area_ha"]
+    keep += ["n_pred", "n_ref", "tp", "recall", "precision_all_fields", "f1_mixed", "f1"]
     console.print(df[keep].head(8).round(3).to_string(index=False))
     console.print(f"-> {out}")
 
