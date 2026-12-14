@@ -156,3 +156,13 @@ with independent sources, each computed automatically:
 2. Exact OpenET, WaPOR, GRACE and geoBoundaries IDs (`dfwl check-assets`).
 3. Best proxy for the sedimentary shelf boundary.
 4. Whether Saudi alfalfa cut frequency (often 8 to 10 cuts) shifts the phenology thresholds; check against Sentinel-1 cut counts and the literature (no labelled sample exists).
+5. CSB as the US pivot reference. CSB 2018-2025 polygons are traced from 30 m CDL pixels.
+   After simplifying the perimeter at 30 m, polygons with circularity >= 0.85 and 5 to 260 ha
+   number 7 in La Paz (of 5,538 CSB polygons), 29 in Maricopa (of 13,437) and 44 in Imperial
+   (of 25,117). Most pivots seem to sit inside square or merged CSB polygons. That is too few
+   for a stable F1. Options for Week 2: a relaxed shape rule, FTW polygons in the US, or
+   Hough circles confirmed by CDL. Changing the reference changes a PRD metric definition,
+   so it needs the owner's approval.
+6. FTW Saudi read. HTTP range reads from source.coop failed after 20 minutes (connection
+   drops). The full Saudi file (1,454,016,796 bytes) is downloaded once with resume and
+   queried locally (`local_path` in config/downloads.yaml).

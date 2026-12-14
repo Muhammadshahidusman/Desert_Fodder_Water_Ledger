@@ -21,8 +21,12 @@ fields_of_the_world_global:
   # Saudi Arabia country partition (1,454,016,796 bytes). Read with HTTP range
   # requests and a bbox filter, so only the AOI row groups are downloaded.
   parquet_url: https://data.source.coop/ftw/global-data/predictions/vectors/alpha/results-by-admin-conf/admin:country_code=SA/Saudi_Arabia.parquet
+  # Optional full copy (curl -C - resumable). Used instead of HTTP range reads if present.
+  local_path: data/external/ftw/raw/Saudi_Arabia.parquet
+  size_bytes: 1454016796    # local copy is used only when complete
   format: fiboa GeoParquet (EPSG:4326), columns id, geometry, bbox, metrics:area, metrics:perimeter, determination:datetime, confidence
   licence: CC-BY 4.0 (attribute Taylor Geospatial Institute and Microsoft AI for Good Research Lab)
   use: Saudi pivot agreement check (circularity >= 0.85, 5 to 260 ha, confidence >= 69 or null)
   target: data/external/ftw/
-  verified: true
+  # URL, size and licence confirmed 2026-12-14; AOI extraction not yet completed.
+  verified: false

@@ -190,7 +190,13 @@ def fetch_ftw_bbox(
     import duckdb
 
     cfg = downloads()["fields_of_the_world_global"]
-    src = source_url or cfg["parquet_url"]
+    local = DATA_DIR.parent / cfg["local_path"] if cfg.get("local_path") else None
+    if source_url:
+        src = source_url
+    elif local is not None and local.exists() and local.stat().st_size == cfg["size_bytes"]:
+        src = local.as_posix()  # full file downloaded once (robust to flaky HTTP)
+    else:
+        src = cfg["parquet_url"]
     w, s, e, n = (float(v) for v in bbox)
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs;")
