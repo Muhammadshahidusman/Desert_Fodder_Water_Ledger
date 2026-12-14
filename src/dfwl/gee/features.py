@@ -20,7 +20,7 @@ from typing import Any
 import ee
 
 from dfwl.config import dataset_id, settings
-from dfwl.gee.collections import alphaearth, cdl, gridmet_eto, hls, openet_monthly
+from dfwl.gee.collections import alphaearth, cdl, gridmet_eto, hls, openet_monthly, sentinel1
 
 
 def fields_to_fc(geojson: dict[str, Any]) -> ee.FeatureCollection:
@@ -81,11 +81,49 @@ def cdl_majority(fc: ee.FeatureCollection, year: int, scale: int = 30) -> ee.Fea
     return hist.filter(ee.Filter.notNull(["histogram"])).map(_maj)
 
 
+def vh_windows(aoi: ee.Geometry, year: int) -> ee.Image:
+    """Median Sentinel-1 VH (dB) per SAR window over the agricultural year (cut detection)."""
+    cfg = settings()
+    step = int(cfg["validation"]["sar_window_days"])
+    start = date(year - 1, int(cfg["seasons"]["start_month"]), 1)
+    end = date(year, int(cfg["seasons"]["start_month"]), 1)
+    col = sentinel1(aoi, start.isoformat(), end.isoformat()).select("VH")
+    bands = []
+    k, d = 0, start
+    while d < end:
+        e = d + timedelta(days=step)
+        sub = col.filterDate(d.isoformat(), e.isoformat())
+        bands.append(
+            ee.Image(
+                ee.Algorithms.If(sub.size().gt(0), sub.median(), ee.Image.constant(0).updateMask(0))
+            )
+            .rename(f"vh_{k:02d}")
+            .toFloat()
+        )
+        k, d = k + 1, e
+    return ee.Image.cat(bands)
+
+
+def worldcereal_fractions() -> ee.Image:
+    """Share-ready 0/1 bands wc_<product> from ESA WorldCereal 2021 (classification 100 = yes)."""
+    col = ee.ImageCollection(dataset_id("worldcereal_2021"))
+    bands = []
+    for prod in settings()["validation"]["worldcereal_products"]:
+        img = col.filter(ee.Filter.eq("product", prod)).select("classification").mosaic()
+        bands.append(img.eq(100).rename(f"wc_{prod}").toFloat())
+    return ee.Image.cat(bands)
+
+
 def field_year_table(
     fc: ee.FeatureCollection, aoi: ee.Geometry, year: int, *, us: bool
 ) -> ee.FeatureCollection:
+    """Per field-year features. Outside the US it also carries the validation columns:
+    vh_00..vh_NN (Sentinel-1 VH, dB) and wc_<product> (WorldCereal 2021 pixel share).
+    """
     scale = int(settings()["scale_m"]["optical"])
     img = ndvi_windows(aoi, year).addBands(alphaearth(aoi, year))
+    if not us:
+        img = img.addBands(vh_windows(aoi, year)).addBands(worldcereal_fractions())
     out = img.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=scale)
     out = out.map(lambda f: f.set("year", year))
     if us:

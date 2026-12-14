@@ -84,6 +84,15 @@ crops:
   rule_baseline:                 # transparent baseline: perennial if both hold
     green_fraction: 0.7
     n_peaks_per_year: 4
+validation:
+  # Saudi agreement checks (TRD 4.6). No field-level ground truth exists.
+  sar_window_days: 12            # Sentinel-1 composite step (one S1A pass per orbit)
+  sar_drop_db: 2.0               # VH drop between windows counted as a cut event
+  sar_min_cuts_perennial: 4      # >= this many cut events a year -> SAR-perennial
+  worldcereal_products: [wintercereals, springcereals, temporarycrops, irrigation]
+  worldcereal_min_share: 0.5     # field counts as a WorldCereal winter-cereal field above this
+  # Published reference for Al Jawf. Fill from Lopez Valencia et al. (2020, HESS) before use.
+  literature_al_jawf_pivots: null
 features:
   max_fields_per_aoi: 6000   # US: stratified sample by latest CDL class (alfalfa vs other)
   simplify_m: 15             # simplify field polygons before upload to Earth Engine

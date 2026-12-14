@@ -35,5 +35,7 @@ def init_ee(project: str | None = None, *, force: bool = False) -> str:
         ee.Initialize(credentials=credentials, project=project)
     else:
         ee.Initialize(project=project)
+    # Fail instead of hanging on a dropped connection (milliseconds)
+    ee.data.setDeadline(int(os.getenv("EE_DEADLINE_MS", "300000")))
     _INITIALISED = True
     return project

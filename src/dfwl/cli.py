@@ -457,5 +457,70 @@ def build_ledger() -> None:
     console.print(led.round(2).to_string(index=False))
 
 
+@app.command("grace-trend")
+def grace_trend(aoi_ids: list[str] = typer.Argument(None)) -> None:
+    """Regional GRACE/GRACE-FO storage trend (cm/yr), context only (~300 km signal)."""
+    import pandas as pd
+
+    from dfwl.gee.auth import init_ee
+    from dfwl.gee.checks import grace_series
+    from dfwl.validation.agreement import linear_trend_per_year
+
+    init_ee()
+    ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
+    rows, series = [], []
+    for aoi_id in ids:
+        s = pd.DataFrame(grace_series(aoi_id))
+        s["region"] = aoi_id
+        series.append(s)
+        rows.append(
+            {
+                "region": aoi_id,
+                "n_months": len(s),
+                "first": s["date"].min(),
+                "last": s["date"].max(),
+                "trend_cm_per_year": linear_trend_per_year(s["date"], s["lwe_cm"]),
+            }
+        )
+    TABLES.mkdir(parents=True, exist_ok=True)
+    pd.concat(series).to_csv(TABLES / "grace_series.csv", index=False)
+    out = pd.DataFrame(rows)
+    out.to_csv(TABLES / "grace_trend.csv", index=False)
+    console.print(out.round(2).to_string(index=False))
+
+
+@app.command("validate-saudi")
+def validate_saudi(aoi_ids: list[str] = typer.Argument(None)) -> None:
+    """Agreement tables per Saudi region (TRD 4.6): S1 cuts, WorldCereal, FTW, literature."""
+    import geopandas as gpd
+    import pandas as pd
+
+    from dfwl.pivots.pipeline import fields_path
+    from dfwl.pivots.score import score_pivots
+    from dfwl.reference import reference_path
+    from dfwl.tables import load_tables
+    from dfwl.validation.agreement import LIMITATION, agreement_table
+
+    ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
+    preds = pd.read_parquet(TABLES / "crop_predictions.parquet")
+    iou = settings()["scoring"]["iou_threshold"]
+    for aoi_id in ids:
+        table = load_tables("fy", [aoi_id])
+        ftw = None
+        ref_p = reference_path(aoi_id)
+        years = sorted(settings()["reference"]["ftw_years"])
+        det = fields_path(aoi_id, years[0])
+        if ref_p.exists() and det.exists():
+            ref = gpd.read_parquet(ref_p)
+            ref = ref[ref["year"] == years[0]] if "year" in ref else ref
+            utm = f"EPSG:{find_aoi(aoi_id)['utm_epsg']}"
+            ftw = score_pivots(gpd.read_parquet(det), ref, utm, iou).as_dict()
+        out = agreement_table(aoi_id, preds[preds["region"] == aoi_id], table, ftw)
+        TABLES.mkdir(parents=True, exist_ok=True)
+        out.to_csv(TABLES / f"agreement_{aoi_id}.csv", index=False)
+        console.print(out.drop(columns=["limitation"]).round(3).to_string(index=False))
+    console.print(f"[bold]{LIMITATION}[/bold]")
+
+
 if __name__ == "__main__":
     app()

@@ -142,3 +142,21 @@ def refine_aoi(aoi_id: str, method: str | None = None) -> dict[str, Any]:
     result["method"] = method
     result["geometry"] = poly.transform("EPSG:4326", maxError=scale).getInfo()
     return result
+
+
+def grace_series(aoi_id: str) -> list[dict[str, Any]]:
+    """Monthly GRACE/GRACE-FO mascon water storage (cm) averaged over the AOI bbox.
+
+    About 200 monthly values: a small getInfo at the mascon's ~50 km scale.
+    """
+    geom = _bbox_geometry(aoi_id) if "bbox" in find_aoi(aoi_id) else aoi_geometry(aoi_id)
+    col = ee.ImageCollection(dataset_id("grace_mascon")).select("lwe_thickness")
+
+    def _row(img: ee.Image) -> ee.Feature:
+        v = img.reduceRegion(ee.Reducer.mean(), geom, 55660, maxPixels=1e9, bestEffort=True)
+        return ee.Feature(
+            None, {"date": img.date().format("YYYY-MM-dd"), "lwe_cm": v.get("lwe_thickness")}
+        )
+
+    fc = ee.FeatureCollection(col.map(_row)).filter(ee.Filter.notNull(["lwe_cm"]))
+    return [f["properties"] for f in fc.getInfo()["features"]]
