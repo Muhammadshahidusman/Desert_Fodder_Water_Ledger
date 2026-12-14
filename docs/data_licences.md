@@ -14,7 +14,7 @@ non-commercial use; the production path for paid work is COG/STAC access
 | Landsat 8/9 C2 L2 | LANDSAT/LC08/C02/T1_L2, LANDSAT/LC09/C02/T1_L2 | Public domain | "Landsat imagery courtesy of USGS" |
 | AlphaEarth embeddings | GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL | CC-BY 4.0 | Attribute Google and Google DeepMind |
 | USDA CDL | USDA/NASS/CDL | Public domain | USDA NASS Cropland Data Layer |
-| OpenET ensemble | OpenET/ENSEMBLE/CONUS/GRIDMET/MONTHLY/v2_0 | CC-BY 4.0 (verify on openetdata.org) | Melton et al. 2022 |
+| OpenET ensemble | projects/openet/assets/ensemble/conus/gridmet/monthly/v2_0 | CC-BY 4.0 (verify on openetdata.org) | Melton et al. 2022 |
 | gridMET | IDAHO_EPSCOR/GRIDMET | Public domain | Abatzoglou 2013 |
 | ERA5-Land | ECMWF/ERA5_LAND/DAILY_AGGR | Copernicus C3S licence | Munoz-Sabater et al. 2021 |
 | CHIRPS | UCSB-CHG/CHIRPS/DAILY | Verify (CHC) | Funk et al. 2015 |

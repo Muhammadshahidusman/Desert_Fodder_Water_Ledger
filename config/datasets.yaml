@@ -1,4 +1,5 @@
-# Earth Engine catalogue IDs plus licence notes. `verified: false` means the ID was
+# Earth Engine catalogue IDs plus licence notes. All IDs and bands verified 2026-12-14
+# with `dfwl check-assets`. `verified: false` means the ID was
 # written from documentation and must be confirmed with `uv run dfwl check-assets`.
 # `bands`: band names the code relies on; check-assets confirms each one exists.
 # Licence column feeds docs/data_licences.md. Re-check before any commercial use.
@@ -7,47 +8,49 @@ hls_landsat:
   type: ImageCollection
   bands: [B2, B3, B4, B5, B6, B7, Fmask]
   licence: NASA open data (no restrictions)
-  verified: false
+  verified: true
 hls_sentinel:
   ee_id: NASA/HLS/HLSS30/v002
   type: ImageCollection
   bands: [B2, B3, B4, B8A, B11, B12, Fmask]
   licence: NASA open data (no restrictions)
-  verified: false
+  verified: true
 sentinel2_sr:
   ee_id: COPERNICUS/S2_SR_HARMONIZED
   type: ImageCollection
   bands: [B2, B3, B4, B8, B11, B12]
   licence: Copernicus free and open (attribution)
-  verified: false
+  verified: true
 s2_cloudscore:
   ee_id: GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED
   type: ImageCollection
   bands: [cs_cdf]
   licence: CC-BY 4.0
-  verified: false
+  verified: true
 sentinel1_grd:
   ee_id: COPERNICUS/S1_GRD
   type: ImageCollection
   bands: [VV, VH]
+  # check-assets: test bands on a scene whose property list contains these values
+  check_contains: { transmitterReceiverPolarisation: [VV, VH] }
   licence: Copernicus free and open (attribution)
-  verified: false
+  verified: true
 landsat8_l2:
   ee_id: LANDSAT/LC08/C02/T1_L2
   type: ImageCollection
   licence: USGS public domain
-  verified: false
+  verified: true
 landsat9_l2:
   ee_id: LANDSAT/LC09/C02/T1_L2
   type: ImageCollection
   licence: USGS public domain
-  verified: false
+  verified: true
 alphaearth:
   ee_id: GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL
   type: ImageCollection
   bands: [A00, A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29, A30, A31, A32, A33, A34, A35, A36, A37, A38, A39, A40, A41, A42, A43, A44, A45, A46, A47, A48, A49, A50, A51, A52, A53, A54, A55, A56, A57, A58, A59, A60, A61, A62, A63]
   licence: CC-BY 4.0 (attribute Google and Google DeepMind)
-  verified: false
+  verified: true
 cdl:
   ee_id: USDA/NASS/CDL
   type: ImageCollection
@@ -55,71 +58,71 @@ cdl:
   band: cropland
   classes: { alfalfa: 36, other_hay: 37, durum_wheat: 22, winter_wheat: 24, fallow: 61 }
   licence: Public domain (USDA)
-  verified: false
+  verified: true
 openet_ensemble_monthly:
-  ee_id: OpenET/ENSEMBLE/CONUS/GRIDMET/MONTHLY/v2_0
+  ee_id: projects/openet/assets/ensemble/conus/gridmet/monthly/v2_0  # OpenET/ENSEMBLE/... is deprecated
   type: ImageCollection
   bands: [et_ensemble_mad]
   band: et_ensemble_mad
   licence: CC-BY 4.0 (OpenET); confirm terms on openetdata.org
-  verified: false
+  verified: true
 gridmet:
   ee_id: IDAHO_EPSCOR/GRIDMET
   type: ImageCollection
   bands: [eto]
   band: eto
   licence: Public domain (University of Idaho / NOAA funded)
-  verified: false
+  verified: true
 era5_land_daily:
   ee_id: ECMWF/ERA5_LAND/DAILY_AGGR
   type: ImageCollection
   bands: [temperature_2m_max, temperature_2m_min, dewpoint_temperature_2m, surface_net_solar_radiation_sum, surface_net_thermal_radiation_sum, u_component_of_wind_10m, v_component_of_wind_10m]
   licence: Copernicus C3S licence (free, attribution)
-  verified: false
+  verified: true
 chirps_daily:
   ee_id: UCSB-CHG/CHIRPS/DAILY
   type: ImageCollection
   bands: [precipitation]
   licence: CC0 / public domain per CHC (verify)
-  verified: false
+  verified: true
 wapor_aeti_dekadal:
   ee_id: FAO/WAPOR/2/L1_AETI_D
   type: ImageCollection
   bands: [L1_AETI_D]
   licence: FAO open data (verify)
-  verified: false
+  verified: true
 grace_mascon:
   ee_id: NASA/GRACE/MASS_GRIDS_V04/MASCON_CRI
   type: ImageCollection
   bands: [lwe_thickness]
   licence: NASA open data
-  verified: false
+  verified: true
 worldcover:
   ee_id: ESA/WorldCover/v200
   type: ImageCollection
   bands: [Map]
   licence: CC-BY 4.0
-  verified: false
+  verified: true
 dynamic_world:
   ee_id: GOOGLE/DYNAMICWORLD/V1
   type: ImageCollection
   licence: CC-BY 4.0
-  verified: false
+  verified: true
 us_counties:
   ee_id: TIGER/2018/Counties
   type: FeatureCollection
   licence: Public domain (US Census)
-  verified: false
+  verified: true
 worldcereal_2021:
   ee_id: ESA/WorldCereal/2021/MODELS/v100
   type: ImageCollection
   bands: [classification, confidence]
-  # product property: temporarycrops, maize, wintercereals, springcereals
-  products: [temporarycrops, wintercereals, springcereals, maize]
+  # product property values confirmed 2026-12-14; season: tc-annual, tc-wintercereals, ...
+  products: [temporarycrops, wintercereals, springcereals, maize, irrigation]
   licence: CC-BY 4.0 (ESA WorldCereal, Van Tricht et al. 2023)
-  verified: false
+  verified: true
 geoboundaries_adm1:
   ee_id: WM/geoLab/geoBoundaries/600/ADM1
   type: FeatureCollection
   licence: CC-BY 4.0 (geoBoundaries); do NOT use GADM (non-commercial)
-  verified: false
+  verified: true

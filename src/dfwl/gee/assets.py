@@ -9,10 +9,16 @@ import ee
 from dfwl.config import datasets
 
 
-def _band_names(ee_id: str, asset_type: str) -> list[str]:
-    """Band names of the asset (first image for a collection). Small getInfo."""
+def _band_names(
+    ee_id: str, asset_type: str, contains: dict[str, list[str]] | None = None
+) -> list[str]:
+    """Band names of the asset (first matching image for a collection). Small getInfo."""
     if asset_type == "IMAGE_COLLECTION":
-        img = ee.ImageCollection(ee_id).limit(1).first()
+        col = ee.ImageCollection(ee_id)
+        for prop, values in (contains or {}).items():
+            for v in values:
+                col = col.filter(ee.Filter.listContains(prop, v))
+        img = col.limit(1).first()
     else:
         img = ee.Image(ee_id)
     return list(img.bandNames().getInfo() or [])
@@ -29,7 +35,7 @@ def check_one(key: str, rec: dict[str, Any]) -> tuple[str, str, bool, str]:
     if not wanted or asset_type not in ("IMAGE", "IMAGE_COLLECTION"):
         return (key, ee_id, True, asset_type)
     try:
-        have = set(_band_names(ee_id, asset_type))
+        have = set(_band_names(ee_id, asset_type, rec.get("check_contains")))
     except Exception as exc:
         return (key, ee_id, False, f"{asset_type}; band check failed: {str(exc)[:80]}")
     missing = [b for b in wanted if b not in have]
