@@ -95,7 +95,11 @@ def check_hls_scale(
 
 
 @app.command("refine-aois")
-def refine_aois(aoi_ids: list[str] = typer.Argument(None)) -> None:
+def refine_aois(
+    aoi_ids: list[str] = typer.Argument(None),
+    method: str = typer.Option(None, help="convex_hull or clusters; default from settings"),
+    write: bool = typer.Option(True, help="Write data/external/aois/<id>.geojson"),
+) -> None:
     """Refine Saudi AOIs: hull of max-NDVI >= threshold, buffered, to data/external/aois/."""
     from dfwl.gee.auth import init_ee
     from dfwl.gee.checks import refine_aoi
@@ -106,14 +110,39 @@ def refine_aois(aoi_ids: list[str] = typer.Argument(None)) -> None:
     out_dir = DATA_DIR / "external" / "aois"
     out_dir.mkdir(parents=True, exist_ok=True)
     t = Table(title="AOI refinement (HLS max-NDVI)")
-    for col in ("aoi", "veg_px", "total_px", "veg_share", "written", "flag"):
+    from dfwl.aoi_tools import area_km2, bbox_km2
+
+    max_cover = settings()["aoi_refine"]["max_hull_share_of_bbox"]
+    max_ring = settings()["aoi_refine"]["max_ring_share"]
+    for col in (
+        "aoi",
+        "veg_px",
+        "total_px",
+        "veg_share",
+        "clusters_kept",
+        "px_kept",
+        "hull_km2",
+        "bbox_km2",
+        "hull_share",
+        "ring_px",
+        "flag_or_file",
+    ):
         t.add_column(col)
     for aoi_id in ids:
-        res = refine_aoi(aoi_id)
+        rec = find_aoi(aoi_id)
+        res = refine_aoi(aoi_id, method)
         n, tot = res.get("n_pixels") or 0, res.get("n_total") or 0
         flag = "LOW VEGETATION" if n < min_px else ""
+        b_km2 = bbox_km2(rec["bbox"], rec["utm_epsg"])
+        h_km2 = area_km2(res["geometry"], rec["utm_epsg"]) if res["geometry"] else 0.0
+        res["hull_km2"], res["bbox_km2"] = round(h_km2, 1), round(b_km2, 1)
+        if not flag and h_km2 > max_cover * b_km2:
+            flag = f"HULL > {max_cover:.0%} OF BBOX (scattered vegetation)"
+        ring_n = res.get("n_pixels_ring") or 0
+        if n and ring_n > max_ring * n:
+            flag = (flag + "; " if flag else "") + "VEGETATION CONTINUES OUTSIDE BBOX"
         written = ""
-        if res["geometry"] is not None and not flag:
+        if write and res["geometry"] is not None and n >= min_px:
             fc = {
                 "type": "FeatureCollection",
                 "features": [
@@ -128,7 +157,20 @@ def refine_aois(aoi_ids: list[str] = typer.Argument(None)) -> None:
             path.write_text(json.dumps(fc), encoding="utf-8")
             written = str(path.relative_to(DATA_DIR.parent))
         share = f"{100 * n / tot:.2f}%" if tot else "n/a"
-        t.add_row(aoi_id, str(n), str(tot), share, written, flag)
+        kept = f"{res.get('n_clusters_kept', 0)} of {res.get('n_clusters', 0)}"
+        t.add_row(
+            aoi_id,
+            str(n),
+            str(tot),
+            share,
+            kept,
+            str(res.get("n_pixels_kept", 0)),
+            f"{h_km2:,.0f}",
+            f"{b_km2:,.0f}",
+            f"{h_km2 / b_km2:.0%}",
+            f"{ring_n} ({ring_n / n:.0%})" if n else str(ring_n),
+            flag or written,
+        )
     console.print(t)
 
 
@@ -199,6 +241,220 @@ def score_pivots_cmd(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(row, indent=2), encoding="utf-8")
     console.print_json(data=row)
+
+
+# ---------------------------------------------------------------- Weeks 3 to 6
+MODEL_DIR = OUTPUT_DIR / "models"
+TABLES = OUTPUT_DIR / "tables"
+
+
+@app.command("prepare-fields")
+def prepare_fields(
+    aoi_id: str = typer.Argument(...),
+    year: int = typer.Option(None, help="Saudi: year of the detected pivots to use"),
+) -> None:
+    """Field polygons for feature extraction: CSB (US) or detected pivots (Saudi)."""
+    from dfwl.fields import csb_fields, interim_path, pivot_fields
+
+    rec = find_aoi(aoi_id)
+    if "geoid" in rec:
+        gdf = csb_fields(aoi_id)
+        out = interim_path(aoi_id)
+    else:
+        if year is None:
+            raise typer.BadParameter("--year is required for Saudi AOIs")
+        gdf = pivot_fields(aoi_id, year)
+        out = interim_path(f"{aoi_id}_{year}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    gdf.to_parquet(out)
+    console.print(f"{len(gdf)} fields -> {out}")
+
+
+@app.command("export-features")
+def export_features(
+    aoi_id: str = typer.Argument(...),
+    year: int = typer.Argument(...),
+    fields: Path = typer.Option(None, help="Fields GeoParquet (default from prepare-fields)"),
+    kinds: str = typer.Option("fy,et", help="fy (crop features), et (monthly ET), or both"),
+) -> None:
+    """Launch Earth Engine table exports (Drive CSV) of per-field features."""
+    import geopandas as gpd
+
+    from dfwl.fields import chunks, interim_path
+    from dfwl.gee.aoi import aoi_geometry
+    from dfwl.gee.auth import init_ee
+    from dfwl.gee.export import to_drive_table
+    from dfwl.gee.features import et_table, field_year_table, fields_to_fc
+    from dfwl.tables import table_name
+
+    init_ee()
+    us = "geoid" in find_aoi(aoi_id)
+    path = fields or interim_path(aoi_id if us else f"{aoi_id}_{year}")
+    gdf = gpd.read_parquet(path)
+    aoi = aoi_geometry(aoi_id)
+    size = int(settings()["features"]["upload_chunk"])
+    for k, part in enumerate(chunks(gdf, size)):
+        fc = fields_to_fc(json.loads(part.to_json(drop_id=True)))
+        for kind in kinds.split(","):
+            table = field_year_table if kind == "fy" else et_table
+            name = table_name(kind, aoi_id, year, k)
+            task = to_drive_table(table(fc, aoi, year, us=us), name)
+            console.print(f"Started {name}: task {task.id} ({len(part)} fields)")
+
+
+@app.command("export-era5")
+def export_era5(aoi_id: str = typer.Argument(...), year: int = typer.Argument(...)) -> None:
+    """Launch an export of AOI-mean daily ERA5-Land (for FAO-56 ETo)."""
+    from dfwl.gee.aoi import aoi_geometry
+    from dfwl.gee.auth import init_ee
+    from dfwl.gee.export import to_drive_table
+    from dfwl.gee.features import era5_daily_means
+    from dfwl.tables import table_name
+
+    init_ee()
+    name = table_name("era5", aoi_id, year)
+    task = to_drive_table(era5_daily_means(aoi_geometry(aoi_id), year), name)
+    console.print(f"Started {name}: task {task.id}")
+
+
+def _labelled_features(aoi_ids: list[str] | None):
+    from dfwl.crops.features import feature_sets, ndvi_columns
+    from dfwl.crops.labels import label_field_years
+    from dfwl.tables import load_tables
+
+    table = load_tables("fy", aoi_ids)
+    sets = feature_sets(table)
+    labels = None
+    if "cdl_code" in table:
+        ndvi_max = table[ndvi_columns(table)].max(axis=1)
+        labels = label_field_years(table["cdl_code"], table["cdl_fraction"], ndvi_max)
+    return table, sets, labels
+
+
+@app.command("train-classifier")
+def train_classifier() -> None:
+    """Week 3 benchmark (A, B, C, rule) and final model on the US field-year tables."""
+    import joblib
+
+    from dfwl.crops.benchmark import run_benchmark
+    from dfwl.crops.classify import fit_final
+    from dfwl.crops.labels import training_mask
+
+    us = [r["id"] for r in aois()["training"]]
+    table, sets, labels = _labelled_features(us)
+    res = run_benchmark(table, sets, labels)
+    TABLES.mkdir(parents=True, exist_ok=True)
+    res.to_csv(TABLES / "crop_benchmark.csv", index=False)
+    console.print(res.round(3).to_string(index=False))
+    cv = res[(res["evaluation"] == "spatial_cv") & (res["feature_set"] != "rule")]
+    best = str(cv.sort_values("macro_f1", ascending=False).iloc[0]["feature_set"])
+    train_years = set(settings()["years"]["train"]) | set(settings()["years"]["test"])
+    m = training_mask(labels) & table["year"].isin(train_years).to_numpy()
+    X = sets[best][m].dropna()
+    model = fit_final(X, labels[X.index].astype(str))
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {"feature_set": best, "columns": list(X.columns), "model": model},
+        MODEL_DIR / "crop_classifier.joblib",
+    )
+    console.print(f"Final model: feature set {best}, {len(X)} field-years")
+
+
+@app.command("predict")
+def predict(aoi_ids: list[str] = typer.Argument(None)) -> None:
+    """Classify Saudi field-years with the saved model (crop_class, p_perennial)."""
+    import joblib
+
+    ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
+    bundle = joblib.load(MODEL_DIR / "crop_classifier.joblib")
+    table, sets, _ = _labelled_features(ids)
+    X = sets[bundle["feature_set"]][bundle["columns"]]
+    ok = X.notna().all(axis=1)
+    model = bundle["model"]
+    proba = model.predict_proba(X[ok])
+    classes = list(model.classes_)
+    out = table.loc[ok, ["field_id", "region", "year", "area_ha"]].copy()
+    out["crop_class"] = [classes[i] for i in proba.argmax(axis=1)]
+    out["p_perennial"] = proba[:, classes.index("perennial_fodder")]
+    TABLES.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(TABLES / "crop_predictions.parquet")
+    console.print(out.groupby(["region", "year", "crop_class"]).size().unstack(fill_value=0))
+    console.print(f"Skipped {int((~ok).sum())} field-years with missing features")
+
+
+@app.command("fit-et")
+def fit_et() -> None:
+    """Week 4: fit Kc(NDVI) on OpenET (US), leave-one-county-out scores."""
+    from dfwl.et.pipeline import fit_and_score, to_long
+    from dfwl.tables import load_tables
+
+    us = [r["id"] for r in aois()["training"]]
+    model, scores = fit_and_score(to_long(load_tables("et", us)))
+    TABLES.mkdir(parents=True, exist_ok=True)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    scores.to_csv(TABLES / "et_scores.csv", index=False)
+    (MODEL_DIR / "kc_model.json").write_text(
+        json.dumps({"slope": model.slope, "intercept": model.intercept, "kc_max": model.kc_max}),
+        encoding="utf-8",
+    )
+    console.print(scores.round(3).to_string(index=False))
+    console.print(f"Kc = {model.slope:.3f} x NDVI + {model.intercept:.3f}")
+
+
+@app.command("apply-et")
+def apply_et(aoi_ids: list[str] = typer.Argument(None)) -> None:
+    """Week 5: annual ET per Saudi field-year from Kc(NDVI) x ERA5 FAO-56 ETo."""
+    import pandas as pd
+
+    from dfwl.et.kc_model import KcModel
+    from dfwl.et.pipeline import annual_et, eto_monthly_from_era5
+    from dfwl.tables import list_tables, load_tables
+
+    ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
+    km = KcModel(**json.loads((MODEL_DIR / "kc_model.json").read_text(encoding="utf-8")))
+    era5 = {(a, y): p for a, y, p in list_tables("era5")}
+    parts = []
+    for aoi_id in ids:
+        et_tab = load_tables("et", [aoi_id])
+        for year, sub in et_tab.groupby("year"):
+            if (aoi_id, int(year)) not in era5:
+                console.print(f"[yellow]No ERA5 table for {aoi_id} {year}; skipped[/yellow]")
+                continue
+            daily = pd.read_csv(era5[(aoi_id, int(year))])
+            eto = eto_monthly_from_era5(daily, float(daily["elevation_m"].iloc[0]))
+            parts.append(annual_et(sub, km, eto_month=eto))
+    out = pd.concat(parts, ignore_index=True)
+    TABLES.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(TABLES / "et_saudi.parquet")
+    console.print(out.groupby(["region", "year"])["et_mm_year"].describe().round(0))
+
+
+@app.command("build-ledger")
+def build_ledger() -> None:
+    """Week 6: regional ledger, switch scenario, ban before/after, efficiency sensitivity."""
+    import pandas as pd
+
+    from dfwl.ledger.water_ledger import (
+        ban_comparison,
+        efficiency_sensitivity,
+        regional_ledger,
+        switch_scenario,
+    )
+
+    cfg = settings()
+    pred = pd.read_parquet(TABLES / "crop_predictions.parquet")
+    et = pd.read_parquet(TABLES / "et_saudi.parquet")
+    fields = pred.merge(et, on=["field_id", "region", "year"], how="inner")
+    eff = float(cfg["irrigation"]["center_pivot_efficiency"])
+    led = regional_ledger(fields, efficiency=eff)
+    fields.to_parquet(TABLES / "fields.parquet")
+    led.to_parquet(TABLES / "regional_ledger.parquet")
+    switch_scenario(led).to_csv(TABLES / "switch_scenario.csv", index=False)
+    ban = ban_comparison(led, cfg["ban"]["baseline_years"], int(cfg["ban"]["effective_date"][:4]))
+    ban.to_csv(TABLES / "ban_comparison.csv", index=False)
+    sens = efficiency_sensitivity(fields, cfg["irrigation"]["efficiency_sensitivity"])
+    sens.to_csv(TABLES / "efficiency_sensitivity.csv", index=False)
+    console.print(led.round(2).to_string(index=False))
 
 
 if __name__ == "__main__":

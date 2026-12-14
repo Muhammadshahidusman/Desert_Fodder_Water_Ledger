@@ -51,11 +51,45 @@ scoring:
   iou_threshold: 0.5        # object match for pivot F1
   min_vegetated_fraction: 0.5   # drop Hough circles below this share of NDVI >= min_peak_ndvi
 aoi_refine:
-  year: 2023
+  # Multi-year max NDVI so fields fallow in one year still fall inside the AOI.
+  first_year: 2017
+  last_year: 2025
   ndvi_threshold: 0.45
   scale_m: 300              # coarse reduceRegion / reduceToVectors scale
   buffer_m: 2000
   min_pixels: 50            # fewer vegetated pixels than this flags the AOI as empty
+  max_hull_share_of_bbox: 0.9   # hull covering more than this share of the bbox is flagged
+  method: clusters          # clusters (union of buffered clusters, default) or convex_hull
+  edge_ring_m: 20000        # ring outside the bbox checked for vegetation
+  max_ring_share: 0.10      # ring vegetation above this share of inside vegetation is flagged
+  min_cluster_px: 4         # drop vegetation clusters smaller than this (4 px at 300 m = 36 ha)
+crops:
+  # Labels from USDA CDL majority class per field-year (TRD 4.3). No manual labels.
+  perennial_codes: [36]          # alfalfa
+  check_codes: [37]              # other hay: excluded from training, reported separately
+  fallow_codes: [61]             # fallow / idle cropland
+  fallow_max_ndvi: 0.3           # any field-year with max NDVI below this is fallow
+  min_label_fraction: 0.7        # CDL class must cover >= 70% of the field's pixels
+  min_area_ha: 5
+  max_area_ha: 260
+  composite_days: 10             # NDVI composite step for the per-field time series
+  n_harmonics: 3
+  embedding_bands: 64            # AlphaEarth A00..A63
+  cv:
+    block_km: 20
+    n_splits: 5
+  lightgbm:
+    n_estimators: 400
+    learning_rate: 0.05
+  rule_baseline:                 # transparent baseline: perennial if both hold
+    green_fraction: 0.7
+    n_peaks_per_year: 4
+features:
+  max_fields_per_aoi: 6000   # US: stratified sample by latest CDL class (alfalfa vs other)
+  simplify_m: 15             # simplify field polygons before upload to Earth Engine
+  upload_chunk: 3000         # fields per export task (keeps request payloads small)
+  drive_folder: dfwl_exports
 irrigation:
   center_pivot_efficiency: 0.85   # assumption, report sensitivity 0.75 to 0.90
+  efficiency_sensitivity: [0.75, 0.85, 0.90]
 random_seed: 42

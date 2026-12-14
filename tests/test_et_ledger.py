@@ -46,3 +46,31 @@ def test_ledger_and_scenario():
     assert set(led["crop_class"]) == {"perennial_fodder", "seasonal_crop"}
     sc = switch_scenario(led)
     assert (sc["saved_mcm"] > 0).all()
+
+
+def test_ban_comparison_and_sensitivity():
+    from dfwl.ledger.water_ledger import ban_comparison, efficiency_sensitivity
+
+    rows = []
+    for year, area in [(2023, 100.0), (2024, 100.0), (2025, 100.0), (2026, 40.0)]:
+        rows.append(
+            {
+                "region": "sa_hail",
+                "year": year,
+                "crop_class": "perennial_fodder",
+                "area_ha": area,
+                "et_mm_year": 2000.0,
+            }
+        )
+    fields = pd.DataFrame(rows)
+    led = regional_ledger(fields, efficiency=1.0)
+    cmp_ = ban_comparison(led, [2023, 2024, 2025], 2026)
+    r = cmp_.iloc[0]
+    # 100 ha x 2000 mm = 2.0 MCM baseline; 40 ha -> 0.8 MCM after
+    assert r["volume_mcm_baseline"] == pytest.approx(2.0)
+    assert r["volume_mcm_post"] == pytest.approx(0.8)
+    assert r["volume_mcm_change"] == pytest.approx(-1.2)
+    assert bool(r["preliminary"]) is True
+    sens = efficiency_sensitivity(fields, [0.75, 0.85, 0.9])
+    v = sens[sens["year"] == 2023].set_index("efficiency")["volume_mcm"]
+    assert v[0.75] > v[0.85] > v[0.9]

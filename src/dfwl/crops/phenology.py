@@ -49,3 +49,32 @@ def phenology_features(
 def is_perennial_rule(features: dict[str, float]) -> bool:
     """Transparent rule baseline to compare against ML models."""
     return features["green_fraction"] >= 0.7 and features["n_peaks_per_year"] >= 4
+
+
+def harmonic_coefficients(values: np.ndarray, t_years: np.ndarray, n_harmonics: int = 3) -> dict:
+    """Least-squares fit v = c + sum_k a_k cos(2 pi k t) + b_k sin(2 pi k t).
+
+    Returns constant, cos_k, sin_k and amplitude amp_k. Alfalfa cut cycles load on the
+    higher harmonics; a single winter crop loads on the first. NaNs are ignored.
+    """
+    v = np.asarray(values, dtype="float64")
+    t = np.asarray(t_years, dtype="float64")
+    ok = np.isfinite(v) & np.isfinite(t)
+    cols = [np.ones(ok.sum())]
+    for k in range(1, n_harmonics + 1):
+        w = 2 * np.pi * k * t[ok]
+        cols += [np.cos(w), np.sin(w)]
+    design = np.column_stack(cols)
+    out: dict[str, float] = {}
+    if ok.sum() < design.shape[1]:
+        out["h_constant"] = float("nan")
+        for k in range(1, n_harmonics + 1):
+            out[f"h_cos{k}"] = out[f"h_sin{k}"] = out[f"h_amp{k}"] = float("nan")
+        return out
+    coef, *_ = np.linalg.lstsq(design, v[ok], rcond=None)
+    out["h_constant"] = float(coef[0])
+    for k in range(1, n_harmonics + 1):
+        a, b = coef[2 * k - 1], coef[2 * k]
+        out[f"h_cos{k}"], out[f"h_sin{k}"] = float(a), float(b)
+        out[f"h_amp{k}"] = float(np.hypot(a, b))
+    return out

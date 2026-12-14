@@ -57,16 +57,18 @@ def hls_red_percentiles(aoi_id: str, year: int, scale_m: int = 300) -> dict[str,
     return out
 
 
-def refine_aoi(aoi_id: str) -> dict[str, Any]:
-    """Max-NDVI vegetation summary inside a transfer AOI bbox and a refined polygon.
+def refine_aoi(aoi_id: str, method: str | None = None) -> dict[str, Any]:
+    """Max-NDVI (first_year..last_year) vegetation inside a transfer AOI bbox, refined polygon.
 
     Returns n_pixels (NDVI >= threshold at the coarse scale), n_total, and the
     GeoJSON of convex hull(mask) buffered by buffer_m, or None if the mask is empty.
     """
     cfg = settings()["aoi_refine"]
-    year, thr, scale = cfg["year"], cfg["ndvi_threshold"], cfg["scale_m"]
+    y0, y1 = cfg["first_year"], cfg["last_year"]
+    thr, scale = cfg["ndvi_threshold"], cfg["scale_m"]
+    start, end = f"{y0}-01-01", f"{y1 + 1}-01-01"  # multi-year max NDVI
     geom = _bbox_geometry(aoi_id)
-    ndvi = max_ndvi(hls(geom, f"{year}-01-01", f"{year + 1}-01-01")).clip(geom)
+    ndvi = max_ndvi(hls(geom, start, end)).clip(geom)
     veg = ndvi.gte(thr)
     counts = ee.Dictionary(
         {
@@ -78,11 +80,27 @@ def refine_aoi(aoi_id: str) -> dict[str, Any]:
             ).get("ndvi_max"),
         }
     ).getInfo()
-    result: dict[str, Any] = {"aoi": aoi_id, "year": year, "scale_m": scale, **counts}
+    result: dict[str, Any] = {"aoi": aoi_id, "years": f"{y0}-{y1}", "scale_m": scale, **counts}
+    # Vegetation in a ring just outside the bbox: if large, the bbox cuts off fields.
+    ring_m = cfg["edge_ring_m"]
+    ring = geom.buffer(ring_m, maxError=scale).difference(geom, maxError=scale)
+    ring_ndvi = max_ndvi(hls(ring, start, end))
+    result["n_pixels_ring"] = (
+        ring_ndvi.gte(thr)
+        .selfMask()
+        .reduceRegion(ee.Reducer.count(), ring, scale, maxPixels=1e9, bestEffort=True)
+        .get("ndvi_max")
+        .getInfo()
+    )
     if not counts.get("n_pixels"):
         result["geometry"] = None
         return result
-    vectors = veg.selfMask().reduceToVectors(
+    # One polygon per connected vegetation cluster, with its pixel count. Isolated
+    # patches (towns, palm groves, wadi beds) smaller than min_cluster_px are dropped
+    # so they do not stretch the hull; pivot farms form large contiguous clusters.
+    v = veg.selfMask()
+    vectors = v.reduceToVectors(
+        reducer=ee.Reducer.countEvery(),
         geometry=geom,
         scale=scale,
         geometryType="polygon",
@@ -90,10 +108,37 @@ def refine_aoi(aoi_id: str) -> dict[str, Any]:
         maxPixels=1e9,
         bestEffort=True,
     )
-    hull = (
-        vectors.geometry(maxError=scale)
-        .convexHull(maxError=scale)
-        .buffer(cfg["buffer_m"], maxError=scale)
+    min_px = int(cfg.get("min_cluster_px", 1))
+    kept = vectors.filter(ee.Filter.gte("count", min_px))
+    result.update(
+        ee.Dictionary(
+            {
+                "min_cluster_px": min_px,
+                "n_clusters": vectors.size(),
+                "n_clusters_kept": kept.size(),
+                "n_pixels_kept": kept.aggregate_sum("count"),
+            }
+        ).getInfo()
     )
-    result["geometry"] = hull.transform("EPSG:4326", maxError=scale).getInfo()
+    if not result["n_clusters_kept"]:
+        result["geometry"] = None
+        return result
+    method = method or cfg.get("method", "convex_hull")
+    if method == "convex_hull":
+        poly = (
+            kept.geometry(maxError=scale)
+            .convexHull(maxError=scale)
+            .buffer(cfg["buffer_m"], maxError=scale)
+        )
+    elif method == "clusters":
+        # Union of the kept clusters, each buffered: tighter for scattered farms.
+        poly = (
+            kept.map(lambda f: f.buffer(cfg["buffer_m"], maxError=scale))
+            .union(maxError=scale)
+            .geometry(maxError=scale)
+        )
+    else:
+        raise ValueError(f"aoi_refine.method must be convex_hull or clusters, got {method}")
+    result["method"] = method
+    result["geometry"] = poly.transform("EPSG:4326", maxError=scale).getInfo()
     return result

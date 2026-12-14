@@ -57,3 +57,36 @@ def switch_scenario(ledger: pd.DataFrame, share_switched: float = 1.0) -> pd.Dat
     per["saved_m3"] = switched_area * (per["m3_per_ha"] - SEASONAL_REF_M3_HA).clip(lower=0)
     per["saved_mcm"] = per["saved_m3"] / 1e6
     return per[["region", "year", "area_ha", "m3_per_ha", "saved_mcm"]]
+
+
+def ban_comparison(
+    ledger: pd.DataFrame, baseline_years: list[int], post_from_year: int
+) -> pd.DataFrame:
+    """Baseline mean vs post-ban mean per region and crop class (TRD 4.5).
+
+    `preliminary` is True while fewer than 2 post-ban years exist.
+    """
+    led = ledger.copy()
+    base = led[led["year"].isin(baseline_years)]
+    post = led[led["year"] >= post_from_year]
+    keys = ["region", "crop_class"]
+    agg = {"n_fields": "mean", "area_ha": "mean", "volume_mcm": "mean"}
+    b = base.groupby(keys).agg(agg).add_suffix("_baseline")
+    p = post.groupby(keys).agg(agg).add_suffix("_post")
+    out = b.join(p, how="outer").reset_index()
+    out["volume_mcm_change"] = out["volume_mcm_post"] - out["volume_mcm_baseline"]
+    out["area_ha_change"] = out["area_ha_post"] - out["area_ha_baseline"]
+    out["n_post_years"] = int(post["year"].nunique())
+    out["preliminary"] = out["n_post_years"] < 2
+    return out
+
+
+def efficiency_sensitivity(fields: pd.DataFrame, efficiencies: list[float]) -> pd.DataFrame:
+    """Regional total volume (MCM) per region and year for each efficiency value."""
+    parts = []
+    for eff in efficiencies:
+        led = regional_ledger(fields, efficiency=eff)
+        tot = led.groupby(["region", "year"], as_index=False)["volume_mcm"].sum()
+        tot["efficiency"] = eff
+        parts.append(tot)
+    return pd.concat(parts, ignore_index=True)

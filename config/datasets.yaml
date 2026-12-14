@@ -108,6 +108,12 @@ dynamic_world:
   type: ImageCollection
   licence: CC-BY 4.0
   verified: true
+srtm:
+  ee_id: USGS/SRTMGL1_003
+  type: Image
+  bands: [elevation]
+  licence: Public domain (NASA / USGS SRTM)
+  verified: true
 us_counties:
   ee_id: TIGER/2026/Counties
   type: FeatureCollection

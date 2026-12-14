@@ -30,16 +30,16 @@ transfer:
     utm_epsg: 32637
   - id: sa_tabuk
     name: Tabuk agricultural belt
-    bbox: [36.0, 27.9, 37.4, 28.9]
+    bbox: [36.0, 27.9, 37.8, 29.1]   # widened E and N on 2026-12-14 (vegetation outside the old box)
     role: transfer
     utm_epsg: 32637
   - id: sa_hail
     name: Hail region pivots
-    bbox: [41.0, 26.9, 42.6, 28.0]
+    bbox: [41.0, 26.9, 43.0, 28.2]   # widened E and N on 2026-12-14 (49% extra vegetation outside the old box)
     role: transfer
     utm_epsg: 32637
   - id: sa_wadi_ad_dawasir
     name: Wadi Ad-Dawasir
-    bbox: [44.5, 19.9, 45.9, 21.0]
+    bbox: [44.5, 19.7, 45.9, 21.0]   # widened S on 2026-12-14 (vegetation outside the old box)
     role: transfer
     utm_epsg: 32638
