@@ -3,11 +3,12 @@
 Which center-pivot fields in Saudi Arabia still grow perennial fodder, and how much
 groundwater do they use, before and after the November 2026 ban?
 
-This repo answers that with open data only. It learns in Arizona, where USDA crop
-labels and OpenET give free ground truth, then transfers to Al Jawf, Tabuk, Hail
-and Wadi Ad-Dawasir.
+This repo answers that with open data only. It learns in Arizona and California,
+where USDA crop labels and OpenET give free ground truth, then transfers to Al Jawf,
+Tabuk, Hail and Wadi Ad-Dawasir. No field is labelled by hand.
 
-**Status:** scaffold (Week 0). See `PRD.md` for the plan and `TRD.md` for the design.
+**Status:** pipeline code complete and tested (Weeks 1 to 7 of `PRD.md`). Real results
+wait for the Earth Engine batch exports. See the status table in `PRD.md` section 9.
 
 ## Quick start (Windows, PowerShell)
 ```powershell
@@ -22,14 +23,40 @@ uv run pytest
 ```
 
 ## Pipeline
-1. Detect pivots on max-NDVI (Hough baseline, optional U-Net).
-2. Classify perennial fodder vs seasonal crop vs fallow (phenology + AlphaEarth embeddings).
-3. Estimate ET with an NDVI crop coefficient model calibrated on OpenET.
-4. Convert to volumes and build the regional water ledger.
-5. Validate with CDL, Crop Sequence Boundaries and OpenET in the US, and by agreement with independent datasets in Saudi Arabia. No manual labeling.
+| Step | Commands |
+|---|---|
+| Checks and AOIs | `check-assets`, `check-hls-scale`, `refine-aois`, `grace-trend` |
+| Reference fields (no hand labels) | `fetch-reference` (USDA Crop Sequence Boundaries, Fields of The World) |
+| Pivot detection | `export-max-ndvi`, `detect-pivots`, `score-pivots` |
+| Crop classes | `prepare-fields`, `export-features`, `train-classifier`, `predict` |
+| Water use | `export-era5`, `fit-et`, `apply-et` |
+| Validation and ledger | `validate-saudi`, `build-ledger` |
+| App | `uv run --extra app streamlit run app/streamlit_app.py` |
+
+Every command is `uv run dfwl <command> --help`.
+
+## How it is validated
+* US: crop classes from the USDA Cropland Data Layer, scored with 20 km spatial block
+  cross validation, a 2024 temporal hold-out and an Imperial County hold-out. ET is
+  scored against OpenET with leave-one-county-out.
+* Saudi Arabia: no field-level ground truth exists. Results are reported as agreement
+  with independent datasets: Fields of The World boundaries, ESA WorldCereal 2021,
+  Sentinel-1 cut detection, the literature and GRACE/GRACE-FO.
+
+## First results
+* All 21 Earth Engine datasets and their bands resolve (`dfwl check-assets`).
+* HLS v002 in Earth Engine is already reflectance: La Paz County 2023 red band p50 is
+  0.20 (L30 and S30).
+* GRACE/GRACE-FO water storage fell in all 4 regions from April 2002 to September 2024:
+  Al Jawf -1.02, Tabuk -0.93, Hail -1.23, Wadi Ad-Dawasir -0.57 cm per year.
 
 ## Data
-All open. Licences: `docs/data_licences.md`. Access through the Google Earth Engine Python API.
+All open. Licences: `docs/data_licences.md`. Earth Engine for rasters; two reference
+polygon sets fetched per AOI (`docs/decisions/ADR-0002-reference-fields-by-aoi-query.md`).
+
+## Framing
+Water-productivity analytics, not enforcement. Maps are aggregated to a 5 km grid and
+no farm-owner data is used.
 
 ## Author
 Muhammad Shahid Usman, GIS Analyst and GeoAI developer, Lahore.

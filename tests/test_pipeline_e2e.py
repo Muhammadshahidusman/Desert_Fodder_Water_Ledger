@@ -94,3 +94,17 @@ def test_local_pipeline_end_to_end(tmp_path, monkeypatch):
     assert ban["preliminary"].all()
     grid = pd.read_parquet(out / "tables" / "grid_5km.parquet")
     assert grid["n_fields"].sum() == len(pred)
+
+    # The app renders every tab from these outputs without an exception
+    import importlib.util
+    from pathlib import Path
+
+    if importlib.util.find_spec("streamlit") is None:
+        return
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setenv("DFWL_TABLES", str(out / "tables"))
+    app = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
+    at = AppTest.from_file(str(app), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert len(at.metric) == 4

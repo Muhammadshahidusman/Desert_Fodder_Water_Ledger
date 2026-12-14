@@ -23,8 +23,11 @@ Checks at 300 m on the 2023 max-NDVI showed two problems.
 * Refined polygon = union of vegetation clusters (>= 4 pixels at 300 m), each buffered
   2 km (`aoi_refine.method: clusters`). The convex hull stays available
   (`--method convex_hull`).
-* The mask is the max NDVI over 2017 to 2025, not one year, so a field fallow in one
-  year still falls inside the AOI for the 2017 to 2026 inventory.
+* The mask is the max NDVI over the sample years 2017, 2020, 2023 and 2025, not one
+  year, so a field fallow in one year still falls inside the AOI for the 2017 to 2026
+  inventory. All of 2017 to 2025 in one request (about 10,000 HLS scenes per AOI)
+  exceeds Earth Engine's interactive memory limit. In Al Jawf the sample years add
+  24% vegetated pixels over 2023 alone (40,992 against 32,978).
 * Every run reports vegetated pixels in a 20 km ring outside the bbox and flags the
   AOI when the ring holds more than 10% of the inside count.
 

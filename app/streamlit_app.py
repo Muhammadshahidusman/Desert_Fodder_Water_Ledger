@@ -6,13 +6,14 @@ individual field or farm is shown or downloadable.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = ROOT / "outputs" / "tables"
+TABLES = Path(os.getenv("DFWL_TABLES", ROOT / "outputs" / "tables"))
 LIMITATION = (
     "No field-level ground truth exists for Saudi Arabia; accuracy there is estimated "
     "from agreement with independent datasets."

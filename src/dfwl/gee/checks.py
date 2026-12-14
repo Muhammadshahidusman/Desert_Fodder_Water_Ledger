@@ -57,18 +57,27 @@ def hls_red_percentiles(aoi_id: str, year: int, scale_m: int = 300) -> dict[str,
     return out
 
 
+def _max_ndvi_years(geom: ee.Geometry, years: list[int]) -> ee.Image:
+    """Per-pixel max of the annual max-NDVI of each sample year.
+
+    One request over all years at once exceeds Earth Engine's interactive memory
+    limit (about 10,000 HLS scenes per AOI for 2017 to 2025), so years are sampled.
+    """
+    per_year = [max_ndvi(hls(geom, f"{y}-01-01", f"{y + 1}-01-01")) for y in years]
+    return ee.ImageCollection(per_year).max().rename("ndvi_max")
+
+
 def refine_aoi(aoi_id: str, method: str | None = None) -> dict[str, Any]:
-    """Max-NDVI (first_year..last_year) vegetation inside a transfer AOI bbox, refined polygon.
+    """Vegetation (max NDVI over the sample years) in a transfer AOI bbox, refined polygon.
 
     Returns n_pixels (NDVI >= threshold at the coarse scale), n_total, and the
     GeoJSON of convex hull(mask) buffered by buffer_m, or None if the mask is empty.
     """
     cfg = settings()["aoi_refine"]
-    y0, y1 = cfg["first_year"], cfg["last_year"]
+    years = [int(y) for y in cfg["years"]]
     thr, scale = cfg["ndvi_threshold"], cfg["scale_m"]
-    start, end = f"{y0}-01-01", f"{y1 + 1}-01-01"  # multi-year max NDVI
     geom = _bbox_geometry(aoi_id)
-    ndvi = max_ndvi(hls(geom, start, end)).clip(geom)
+    ndvi = _max_ndvi_years(geom, years).clip(geom)
     veg = ndvi.gte(thr)
     counts = ee.Dictionary(
         {
@@ -80,11 +89,12 @@ def refine_aoi(aoi_id: str, method: str | None = None) -> dict[str, Any]:
             ).get("ndvi_max"),
         }
     ).getInfo()
-    result: dict[str, Any] = {"aoi": aoi_id, "years": f"{y0}-{y1}", "scale_m": scale, **counts}
+    years_txt = ",".join(map(str, years))
+    result: dict[str, Any] = {"aoi": aoi_id, "years": years_txt, "scale_m": scale, **counts}
     # Vegetation in a ring just outside the bbox: if large, the bbox cuts off fields.
     ring_m = cfg["edge_ring_m"]
     ring = geom.buffer(ring_m, maxError=scale).difference(geom, maxError=scale)
-    ring_ndvi = max_ndvi(hls(ring, start, end))
+    ring_ndvi = _max_ndvi_years(ring, years)
     result["n_pixels_ring"] = (
         ring_ndvi.gte(thr)
         .selfMask()

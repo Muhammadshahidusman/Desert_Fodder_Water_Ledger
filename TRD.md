@@ -120,19 +120,36 @@ with independent sources, each computed automatically:
 |---|---|---|
 | `info` | List AOIs and key settings | Implemented |
 | `check-auth` | Initialise EE and run a test call | Implemented |
-| `check-assets` | Verify every dataset ID | Implemented |
+| `check-assets` | Verify every dataset ID and its band names | Implemented, all green |
+| `check-hls-scale AOI YEAR` | Raw HLS red percentiles (scale factor) | Implemented |
+| `refine-aois` | Saudi AOI polygons from vegetation clusters, edge-ring check | Implemented |
+| `fetch-reference` | CSB (US) and FTW (Saudi) circular reference fields | Implemented |
+| `grace-trend` | Regional GRACE/GRACE-FO storage trend | Implemented |
 | `export-max-ndvi AOI YEAR` | Export max-NDVI COG to Drive | Implemented |
-| `detect-pivots` | Run Hough on an exported tile, write fields.parquet | Week 2 |
-| `extract-features` | Phenology + embeddings per field | Week 3 |
-| `train-classifier` / `predict` | Spatial CV, final model, predictions | Week 3 to 5 |
-| `fit-et` / `apply-et` | Kc model and Saudi application | Week 4 to 5 |
-| `build-ledger` | Regional ledger + scenario tables | Week 6 |
+| `detect-pivots TIF AOI YEAR` | Tiled Hough on an exported tile, write fields GeoParquet | Implemented |
+| `score-pivots AOI YEAR` | Object F1 at IoU >= 0.5 vs circular reference fields | Implemented |
+| `prepare-fields AOI` | Field polygons for feature extraction (CSB or pivots) | Implemented |
+| `export-features AOI YEAR` | Field-year and monthly ET tables to Drive (batch) | Implemented |
+| `export-era5 AOI YEAR` | AOI-mean daily ERA5-Land plus SRTM elevation | Implemented |
+| `train-classifier` | Benchmark A, B, C and rule; save the best model | Implemented |
+| `predict` | Saudi crop class and p_perennial per field-year | Implemented |
+| `fit-et` / `apply-et` | Kc model with leave-one-county-out scores; Saudi ET | Implemented |
+| `validate-saudi` | Agreement tables (Sentinel-1, WorldCereal, FTW, literature) | Implemented |
+| `build-ledger` | Regional ledger, scenario, ban comparison, sensitivity, 5 km grid | Implemented |
+
+Exported tables land in `data/raw/tables/` as `fy_<aoi>_<year>_c<k>.csv`,
+`et_<aoi>_<year>_c<k>.csv` and `era5_<aoi>_<year>.csv` (see `dfwl.tables`).
 
 ### 5.2 Output schemas
 * `outputs/tables/fields.parquet`: `pivot_id, region, year, area_ha, crop_class, p_perennial, et_mm_year, volume_m3, geometry`.
 * `outputs/tables/regional_ledger.parquet`: `region, year, crop_class, n_fields, area_ha, volume_m3, volume_mcm, m3_per_ha` (read by the app).
 * `outputs/tables/agreement_<region>.csv`: Saudi multi-source agreement table.
 * `outputs/tables/accuracy_us.csv`: pivot F1, crop CV and hold-out scores, ET scores.
+* `outputs/tables/crop_benchmark.csv`: feature set x evaluation, macro F1 and class counts.
+* `outputs/tables/et_scores.csv`: Kc model scores per held-out county, monthly and annual.
+* `outputs/tables/ban_comparison.csv`, `switch_scenario.csv`, `efficiency_sensitivity.csv`.
+* `outputs/tables/grid_5km.parquet`: app map, fields aggregated to a 5 km grid.
+* `outputs/tables/grace_trend.csv`: storage trend per region (cm per year).
 
 ## 6. Quality, testing and CI
 * Unit tests (offline): config, Hough on synthetic disks, phenology on synthetic saw-tooth vs wheat curves, FAO-56 magnitude, Kc fit, ledger units, Olofsson identities.

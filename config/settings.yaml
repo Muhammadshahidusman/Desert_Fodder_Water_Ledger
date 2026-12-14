@@ -51,9 +51,9 @@ scoring:
   iou_threshold: 0.5        # object match for pivot F1
   min_vegetated_fraction: 0.5   # drop Hough circles below this share of NDVI >= min_peak_ndvi
 aoi_refine:
-  # Multi-year max NDVI so fields fallow in one year still fall inside the AOI.
-  first_year: 2017
-  last_year: 2025
+  # Max NDVI over sample years so fields fallow in one year still fall inside the AOI.
+  # (All of 2017 to 2025 in one request exceeds Earth Engine's interactive memory.)
+  years: [2017, 2020, 2023, 2025]
   ndvi_threshold: 0.45
   scale_m: 300              # coarse reduceRegion / reduceToVectors scale
   buffer_m: 2000
