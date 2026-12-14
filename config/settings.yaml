@@ -94,8 +94,11 @@ validation:
   sar_min_cuts_perennial: 4      # >= this many cut events a year -> SAR-perennial
   worldcereal_products: [wintercereals, springcereals, temporarycrops, irrigation]
   worldcereal_min_share: 0.5     # field counts as a WorldCereal winter-cereal field above this
-  # Published reference for Al Jawf. Fill from Lopez Valencia et al. (2020, HESS) before use.
-  literature_al_jawf_pivots: null
+  # Lopez Valencia et al. 2020, HESS 24:5251, doi 10.5194/hess-24-5251-2020, abstract:
+  # "more than 5000 individual fields", 2015, about 5.5 billion m3 abstraction in Al Jawf.
+  # The count is a lower bound and its study area may differ from our AOI.
+  literature_al_jawf_pivots: 5000
+  literature_al_jawf_year: 2015
 features:
   max_fields_per_aoi: 6000   # US: stratified sample by latest CDL class (alfalfa vs other)
   simplify_m: 15             # simplify field polygons before upload to Earth Engine

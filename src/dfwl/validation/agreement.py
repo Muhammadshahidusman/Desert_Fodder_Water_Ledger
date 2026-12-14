@@ -103,11 +103,15 @@ def agreement_table(
     if ftw_score:
         rows.append({"check": "pivots_vs_ftw", **ftw_score})
     lit = settings()["validation"].get("literature_al_jawf_pivots")
-    if region == "sa_al_jawf" and lit:
-        n_mapped = int(preds["field_id"].nunique())
+    if region == "sa_al_jawf" and lit and len(preds):
+        # One year only (field ids are per year): the mapped year closest to the paper's
+        year = int(preds["year"].min())
+        n_mapped = int(preds.loc[preds["year"] == year, "field_id"].nunique())
         rows.append(
             {
                 "check": "al_jawf_count_vs_lopez_valencia_2020",
+                "mapped_year": year,
+                "literature_year": settings()["validation"]["literature_al_jawf_year"],
                 "n_mapped": n_mapped,
                 "n_literature": int(lit),
                 "difference_pct": 100 * (n_mapped - lit) / lit,

@@ -69,3 +69,17 @@ def test_linear_trend_per_year():
     years = (dates - dates.min()).dt.days / 365.25
     vals = 5.0 - 1.5 * years
     assert linear_trend_per_year(dates, vals) == pytest.approx(-1.5, abs=1e-6)
+
+
+def test_literature_count_uses_one_year():
+    preds = pd.DataFrame(
+        {
+            "field_id": ["a_2017_1", "a_2017_2", "a_2018_1"],
+            "year": [2017, 2017, 2018],
+            "crop_class": ["seasonal_crop"] * 3,
+        }
+    )
+    table = preds[["field_id", "year"]]
+    out = agreement_table("sa_al_jawf", preds, table)
+    row = out[out["check"] == "al_jawf_count_vs_lopez_valencia_2020"].iloc[0]
+    assert row["n_mapped"] == 2 and row["mapped_year"] == 2017
