@@ -32,6 +32,10 @@ reference:
   min_circularity: 0.85     # 4*pi*A/P^2, computed in UTM
   min_area_ha: 5
   max_area_ha: 260
+  # Perimeter of pixel-traced polygons is measured after simplify(tolerance = pixel
+  # size), else staircase edges push a rasterised circle down to about 0.62.
+  csb_simplify_m: 30        # CSB is traced from 30 m CDL pixels
+  ftw_simplify_m: 10        # FTW is polygonised from 10 m Sentinel-2 predictions
   # CSB: a field counts as active in year Y if its CDL code that year is not in this list
   # (0 background, 61 fallow/idle, 63-65 forest/shrub/barren, 81-195 non-crop cover).
   csb_inactive_codes: [0, 61, 63, 64, 65, 81, 82, 83, 87, 88, 92, 111, 112, 121, 122, 123, 124, 131, 141, 142, 143, 152, 176, 190, 195]

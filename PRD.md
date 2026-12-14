@@ -94,7 +94,7 @@ Sequence Boundaries and Fields of The World. Full licence table:
 ## 9. Timeline (8 weeks) and status
 | Week | Milestone | Exit criteria | Status |
 |---|---|---|---|
-| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | Not started |
+| 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | In progress: env, repo, reference fields (CSB, FTW), `detect-pivots` and `score-pivots` done; asset check, HLS scale, AOI refinement and La Paz export wait for `EE_PROJECT` |
 | 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | Not started |
 | 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | Not started |
 | 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | Not started |
