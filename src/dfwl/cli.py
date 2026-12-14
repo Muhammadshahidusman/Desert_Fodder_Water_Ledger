@@ -352,9 +352,18 @@ def train_classifier() -> None:
     m = training_mask(labels) & table["year"].isin(train_years).to_numpy()
     X = sets[best][m].dropna()
     model = fit_final(X, labels[X.index].astype(str))
+    # Phenology-only fallback: AlphaEarth has no layer for the current year yet
+    X_a = sets["A"][m].dropna()
+    fallback = fit_final(X_a, labels[X_a.index].astype(str))
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"feature_set": best, "columns": list(X.columns), "model": model},
+        {
+            "feature_set": best,
+            "columns": list(X.columns),
+            "model": model,
+            "fallback_columns": list(X_a.columns),
+            "fallback_model": fallback,
+        },
         MODEL_DIR / "crop_classifier.joblib",
     )
     console.print(f"Final model: feature set {best}, {len(X)} field-years")
@@ -365,21 +374,18 @@ def predict(aoi_ids: list[str] = typer.Argument(None)) -> None:
     """Classify Saudi field-years with the saved model (crop_class, p_perennial)."""
     import joblib
 
+    from dfwl.crops.predict import predict_with_fallback
+
     ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
     bundle = joblib.load(MODEL_DIR / "crop_classifier.joblib")
     table, sets, _ = _labelled_features(ids)
-    X = sets[bundle["feature_set"]][bundle["columns"]]
-    ok = X.notna().all(axis=1)
-    model = bundle["model"]
-    proba = model.predict_proba(X[ok])
-    classes = list(model.classes_)
-    out = table.loc[ok, ["field_id", "region", "year", "area_ha", "x_m", "y_m"]].copy()
-    out["crop_class"] = [classes[i] for i in proba.argmax(axis=1)]
-    out["p_perennial"] = proba[:, classes.index("perennial_fodder")]
+    out = predict_with_fallback(bundle, sets, table)
     TABLES.mkdir(parents=True, exist_ok=True)
     out.to_parquet(TABLES / "crop_predictions.parquet")
     console.print(out.groupby(["region", "year", "crop_class"]).size().unstack(fill_value=0))
-    console.print(f"Skipped {int((~ok).sum())} field-years with missing features")
+    n_fb = int((out["model_set"] == "A_fallback").sum())
+    console.print(f"{n_fb} field-years used the phenology fallback (no embedding)")
+    console.print(f"Skipped {len(table) - len(out)} field-years with missing features")
 
 
 @app.command("fit-et")
@@ -407,7 +413,7 @@ def apply_et(aoi_ids: list[str] = typer.Argument(None)) -> None:
     import pandas as pd
 
     from dfwl.et.kc_model import KcModel
-    from dfwl.et.pipeline import annual_et, eto_monthly_from_era5
+    from dfwl.et.pipeline import annual_et, eto_monthly_from_era5, net_of_rain
     from dfwl.tables import list_tables, load_tables
 
     ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
@@ -422,7 +428,8 @@ def apply_et(aoi_ids: list[str] = typer.Argument(None)) -> None:
                 continue
             daily = pd.read_csv(era5[(aoi_id, int(year))])
             eto = eto_monthly_from_era5(daily, float(daily["elevation_m"].iloc[0]))
-            parts.append(annual_et(sub, km, eto_month=eto))
+            rain = daily["rain_mm_year"].iloc[0] if "rain_mm_year" in daily else 0.0
+            parts.append(net_of_rain(annual_et(sub, km, eto_month=eto), float(rain)))
     out = pd.concat(parts, ignore_index=True)
     TABLES.mkdir(parents=True, exist_ok=True)
     out.to_parquet(TABLES / "et_saudi.parquet")
@@ -452,7 +459,7 @@ def build_ledger() -> None:
     fields.to_parquet(TABLES / "fields.parquet")
     led.to_parquet(TABLES / "regional_ledger.parquet")
     switch_scenario(led).to_csv(TABLES / "switch_scenario.csv", index=False)
-    ban = ban_comparison(led, cfg["ban"]["baseline_years"], int(cfg["ban"]["effective_date"][:4]))
+    ban = ban_comparison(led, cfg["ban"]["baseline_years"], int(cfg["ban"]["first_post_ban_year"]))
     ban.to_csv(TABLES / "ban_comparison.csv", index=False)
     sens = efficiency_sensitivity(fields, cfg["irrigation"]["efficiency_sensitivity"])
     sens.to_csv(TABLES / "efficiency_sensitivity.csv", index=False)
@@ -526,6 +533,16 @@ def validate_saudi(aoi_ids: list[str] = typer.Argument(None)) -> None:
         out.to_csv(TABLES / f"agreement_{aoi_id}.csv", index=False)
         console.print(out.drop(columns=["limitation"]).round(3).to_string(index=False))
     console.print(f"[bold]{LIMITATION}[/bold]")
+
+
+@app.command("report-us")
+def report_us() -> None:
+    """Collect US validation results against PRD targets into accuracy_us.csv."""
+    from dfwl.validation.report import us_accuracy
+
+    out = us_accuracy(TABLES)
+    out.to_csv(TABLES / "accuracy_us.csv", index=False)
+    console.print(out.to_string(index=False))
 
 
 if __name__ == "__main__":

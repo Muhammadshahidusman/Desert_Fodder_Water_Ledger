@@ -99,7 +99,7 @@ uv run dfwl check-assets
 * `volume_m3 = et_mm_year * area_ha * 10 / efficiency`, efficiency 0.85 (sensitivity 0.75, 0.90). Rainfall ignored where CHIRPS annual < 100 mm; otherwise subtract effective rainfall.
 * Aggregation: region x year x crop class: `n_fields, area_ha, volume_m3, volume_mcm, m3_per_ha`.
 * Scenario: savings if perennial area switches to seasonal fodder at 9,000 m3/ha reference.
-* Ban analysis: baseline mean 2023 to 2025 vs 2026 onward; flag that a single post-ban season is preliminary.
+* Ban analysis: baseline mean 2023 to 2025 vs 2027 onward (`ban.first_post_ban_year`). 2026 is pre-ban (see section 9) and reported on its own. A single post-ban season is flagged preliminary.
 * Context: GRACE/GRACE-FO terrestrial water storage trend per region (about 300 km resolution, not field level).
 
 ### 4.6 Saudi validation (zero manual labels)
@@ -134,6 +134,7 @@ with independent sources, each computed automatically:
 | `train-classifier` | Benchmark A, B, C and rule; save the best model | Implemented |
 | `predict` | Saudi crop class and p_perennial per field-year | Implemented |
 | `fit-et` / `apply-et` | Kc model with leave-one-county-out scores; Saudi ET | Implemented |
+| `report-us` | US metrics against PRD targets (`accuracy_us.csv`) | Implemented |
 | `validate-saudi` | Agreement tables (Sentinel-1, WorldCereal, FTW, literature) | Implemented |
 | `build-ledger` | Regional ledger, scenario, ban comparison, sensitivity, 5 km grid | Implemented |
 
@@ -186,3 +187,14 @@ Exported tables land in `data/raw/tables/` as `fy_<aoi>_<year>_c<k>.csv`,
 6. FTW Saudi read. HTTP range reads from source.coop failed after 20 minutes (connection
    drops). The full Saudi file (1,454,016,796 bytes) is downloaded once with resume and
    queried locally (`local_path` in config/downloads.yaml).
+7. Ban timing (2026-12-14). The ban takes effect on 16 November 2026. The 2026 crop year ended
+   in September 2026, so no post-ban season exists yet. PRD F10 says "after (2026 onward)";
+   the code uses 2027. Owner to confirm.
+8. AlphaEarth has layers for 2017 to 2025 only. 2026 field-years use the phenology-only
+   fallback model (`model_set = A_fallback`).
+9. ERA5-Land ETo uses the daily mean wind vector, which understates daily mean wind speed,
+   and the Kc model is calibrated against gridMET ETo. Compare both ETo sources over
+   Arizona before reporting Saudi volumes.
+10. CHIRPS gives 140 mm for 2023 over an Al Jawf test box (38.0 to 38.6 E, 29.6 to 30.2 N).
+    That is above the 100 mm threshold, so effective rain (0.8 x 140 = 112 mm) is subtracted
+    there. Check CHIRPS against a station or ERA5 before reporting volumes.

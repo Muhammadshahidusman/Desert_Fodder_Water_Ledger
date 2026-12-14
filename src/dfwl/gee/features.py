@@ -185,10 +185,18 @@ def era5_daily_means(aoi: ee.Geometry, year: int) -> ee.FeatureCollection:
         .get("elevation")
     )
 
+    rain = (
+        ee.ImageCollection(dataset_id("chirps_daily"))
+        .filterDate(f"{year}-01-01", f"{year + 1}-01-01")
+        .sum()
+        .reduceRegion(ee.Reducer.mean(), aoi, 5566, maxPixels=1e9, bestEffort=True)
+        .get("precipitation")
+    )
+
     def _row(img: ee.Image) -> ee.Feature:
         d = img.reduceRegion(ee.Reducer.mean(), aoi, 11132, maxPixels=1e9, bestEffort=True)
         return ee.Feature(None, d).set(
-            {"date": img.date().format("YYYY-MM-dd"), "elevation_m": elev}
+            {"date": img.date().format("YYYY-MM-dd"), "elevation_m": elev, "rain_mm_year": rain}
         )
 
     return ee.FeatureCollection(col.map(_row))

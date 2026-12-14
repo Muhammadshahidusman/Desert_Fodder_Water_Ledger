@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from dfwl.config import settings
 from dfwl.et.eto import eto_fao56, wind_2m
 from dfwl.et.kc_model import KcModel, fit_kc, regression_scores
 
@@ -108,3 +109,13 @@ def annual_et(et_table: pd.DataFrame, model: KcModel, eto_month: pd.Series | Non
     long["et_pred_mm"] = model.predict_et(long["ndvi"].to_numpy(), long["eto_mm"].to_numpy())
     out = long.groupby(["field_id", "region", "year"], as_index=False)["et_pred_mm"].sum()
     return out.rename(columns={"et_pred_mm": "et_mm_year"})
+
+
+def net_of_rain(et_year: pd.DataFrame, rain_mm_year: float) -> pd.DataFrame:
+    """Subtract effective rainfall from et_mm_year where annual rain is not negligible."""
+    cfg = settings()["irrigation"]
+    out = et_year.copy()
+    if rain_mm_year >= cfg["rain_ignore_below_mm"]:
+        net = out["et_mm_year"] - cfg["effective_rain_fraction"] * rain_mm_year
+        out["et_mm_year"] = net.clip(lower=0)
+    return out

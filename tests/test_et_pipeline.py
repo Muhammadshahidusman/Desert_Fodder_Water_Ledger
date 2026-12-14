@@ -66,3 +66,11 @@ def test_annual_et_with_external_eto():
     out = annual_et(t, KcModel(1.0, 0.0), eto_month=eto)
     expected = t[[f"ndvi_{m}" for m in MONTHS]].sum(axis=1).to_numpy() * 200
     assert np.allclose(out["et_mm_year"].to_numpy(), expected)
+
+
+def test_net_of_rain_threshold():
+    from dfwl.et.pipeline import net_of_rain
+
+    t = pd.DataFrame({"et_mm_year": [1000.0, 50.0]})
+    assert net_of_rain(t, 60)["et_mm_year"].tolist() == [1000.0, 50.0]
+    assert net_of_rain(t, 150)["et_mm_year"].tolist() == [880.0, 0.0]

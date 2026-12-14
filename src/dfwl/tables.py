@@ -41,7 +41,7 @@ def load_tables(
     for aoi, year, path in list_tables(kind, directory):
         if aoi_ids and aoi not in aoi_ids:
             continue
-        df = pd.read_csv(path).drop(columns=_DROP, errors="ignore")
+        df = pd.read_csv(path, dtype={"field_id": str}).drop(columns=_DROP, errors="ignore")
         df["region"] = df.get("region", aoi)
         df["year"] = df.get("year", year)
         frames.append(df)

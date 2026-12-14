@@ -53,6 +53,7 @@ def test_local_pipeline_end_to_end(tmp_path, monkeypatch):
     us = field_year_table(n_fields=25, years=(2021, 2022, 2023, 2024), regions=US, seed=1)
     sa = field_year_table(n_fields=20, years=(2023, 2024, 2025, 2026), regions=SA, seed=2)
     sa = sa.drop(columns=["cdl_code", "cdl_fraction"])
+    sa.loc[sa["year"] == 2026, [f"A{i:02d}" for i in range(64)]] = np.nan  # no AlphaEarth yet
     for (region, year), g in us.groupby(["region", "year"]):
         g.drop(columns=["true_class"]).to_csv(raw / f"fy_{region}_{year}_c0.csv", index=False)
         _et_rows(g, True, rng).to_csv(raw / f"et_{region}_{year}_c0.csv", index=False)
@@ -72,6 +73,7 @@ def test_local_pipeline_end_to_end(tmp_path, monkeypatch):
         ["fit-et"],
         ["apply-et", *SA],
         ["build-ledger"],
+        ["report-us"],
     ):
         r = runner.invoke(cli.app, args)
         assert r.exit_code == 0, (args, r.output, r.exception)
@@ -90,7 +92,12 @@ def test_local_pipeline_end_to_end(tmp_path, monkeypatch):
     per = led[led["crop_class"] == "perennial_fodder"]["m3_per_ha"]
     sea = led[led["crop_class"] == "seasonal_crop"]["m3_per_ha"]
     assert per.mean() > sea.mean()
+    assert set(pred.loc[pred["year"] == 2026, "model_set"]) <= {"A_fallback", "A"}
+    assert len(pred) == len(sa)  # no field-year dropped
+    us_acc = pd.read_csv(out / "tables" / "accuracy_us.csv")
+    assert "crop_macro_f1_spatial_cv" in set(us_acc["metric"])
     ban = pd.read_csv(out / "tables" / "ban_comparison.csv")
+    assert (ban["n_post_years"] == 0).all()  # 2026 is pre-ban
     assert ban["preliminary"].all()
     grid = pd.read_parquet(out / "tables" / "grid_5km.parquet")
     assert grid["n_fields"].sum() == len(pred)

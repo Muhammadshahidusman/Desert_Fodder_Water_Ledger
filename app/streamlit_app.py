@@ -97,7 +97,12 @@ with tab_ban:
     else:
         b = ban[ban["region"] == region]
         st.dataframe(b, use_container_width=True)
-        if b["preliminary"].any():
+        if (b["n_post_years"] == 0).all():
+            st.warning(
+                "No post-ban season exists yet. The ban took effect on 16 November 2026; "
+                "the first full year after it is 2027. Only the baseline is shown."
+            )
+        elif b["preliminary"].any():
             st.warning("Only one post-ban season is available. Treat the change as preliminary.")
 
 with tab_scen:
