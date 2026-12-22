@@ -43,7 +43,7 @@ Notes:
 * A pivot is detected only if it is vegetated in that year's max-NDVI, so counts track
   active pivots, not installed ones.
 * Counts fall in all 4 AOIs from 2023 or 2024 to 2026. The 2026 composite ends at the
-  export date, and the ban starts 2026-11-16, so this drop is not a ban effect.
+  export date and the ban starts 2026-11-16, so the drop cannot be read as a ban effect.
 * Literature: Lopez Valencia et al. 2020 report more than 5,000 pivots in Al Jawf in
   2015. Detected: 3,167 to 4,074 in 2017 to 2026. FTW keeps 595 to 675 circles.
 * Years before 2024 are scored against FTW 2024 (stable pivots assumed); scores for those
