@@ -83,7 +83,8 @@ td.num, th.num { text-align: right; }
 .mark:hover, .mark:focus { opacity: .78; outline: none; }
 footer { margin-top: 28px; color: var(--text-secondary); font-size: 13px; }
 footer p { margin: 6px 0; }
-@media (max-width: 860px) { .figs { grid-template-columns: 1fr 1fr; } .tile.hero { grid-column: 1 / -1; } .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .figs { grid-template-columns: repeat(3, 1fr); } .tile.hero { grid-column: 1 / -1; } .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .figs { grid-template-columns: 1fr; } .tile .value { font-size: 24px; } }
 </style>
 </head>
 <body>
