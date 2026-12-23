@@ -100,7 +100,7 @@ Sequence Boundaries and Fields of The World. Full licence table:
 | 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | Done: annual RMSE 13.7% to 16.5% of mean (2 of 3 counties miss 15%); figure outputs/figures/et_heldout_annual.png |
 | 5 | Saudi transfer | 2017 to 2026 inventory; agreement table (FTW, WorldCereal, S1, literature) | Done: agreement tables for 4 regions (docs/results/pipeline_results_2026-12-23.md) |
 | 6 | Water ledger | Regional ledger, ban before/after, WaPOR and GRACE cross-checks | Mostly done: ledger 2017 to 2026 and GRACE trend; WaPOR cross-check not started; post-ban season not yet observed |
-| 7 | App and hardening | Streamlit app deployed; tests and CI; model card | In progress: app and tests done; not deployed; CI not yet run (no remote) |
+| 7 | App and hardening | Streamlit app deployed; tests and CI; model card | Done: public dashboard on GitHub Pages; CI green on GitHub; Streamlit app runs locally (needs outputs/, not hosted) |
 | 8 | Launch | Write-up, client brief (with Arabic summary), video, outreach | In progress: docs/writeup.md and docs/client_brief.md drafted; video and outreach (owner) |
 
 Fallback for a 4 to 5 week budget: drop F4, F6 and Sentinel-1 features; keep the
