@@ -48,3 +48,20 @@ Notes:
   2015. Detected: 3,167 to 4,074 in 2017 to 2026. FTW keeps 595 to 675 circles.
 * Years before 2024 are scored against FTW 2024 (stable pivots assumed); scores for those
   years are in outputs/tables/pivot_score_<aoi>_<year>.json.
+
+## Active pivot area and turnover (`dfwl pivot-summary`)
+
+Area = sum of detected circle areas (UTM). Radii are whole 30 m pixels, so single-pivot
+areas step by about 7% (median stays 47.8 ha in Al Jawf). Kept = centre inside a pivot of
+the previous year; new and lost are relative to the previous year.
+
+| AOI | 2017 area ha | 2023 area ha | 2026 area ha | 2026 vs 2023 | Lost 2024 to 2025 |
+|---|---|---|---|---|---|
+| sa_al_jawf | 182,237 | 194,031 | 141,286 | -27% | 1,035 |
+| sa_tabuk | 43,179 | 39,161 | 25,067 | -36% | 206 |
+| sa_hail | 90,397 | 84,624 | 63,205 | -25% | 807 |
+| sa_wadi_ad_dawasir | 109,724 | 104,345 | 80,119 | -23% | 531 |
+
+All 4 AOIs lose active pivot area from 2023 to 2026 (-23% to -36%). 2025 has the largest
+losses in Al Jawf, Tabuk and Hail. Detection only, so the cause (rotation, fallowing ahead
+of the ban, water limits) is not identified; the crop classifier step addresses it.

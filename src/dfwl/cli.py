@@ -330,6 +330,31 @@ MODEL_DIR = OUTPUT_DIR / "models"
 TABLES = OUTPUT_DIR / "tables"
 
 
+@app.command("pivot-summary")
+def pivot_summary_cmd(aoi_ids: list[str] = typer.Argument(None)) -> None:
+    """Active pivots and area per AOI and year, with turnover, from detect-pivots outputs."""
+    import geopandas as gpd
+    import pandas as pd
+
+    from dfwl.pivots.pipeline import fields_path
+    from dfwl.pivots.summary import pivot_summary
+
+    ids = aoi_ids or [r["id"] for g in ("training", "transfer") for r in aois().get(g, [])]
+    parts = []
+    for aoi_id in ids:
+        for path in sorted(fields_path(aoi_id, 0).parent.glob(f"fields_{aoi_id}_*.parquet")):
+            parts.append(gpd.read_parquet(path, columns=["region", "year", "geometry"]))
+    if not parts:
+        raise typer.BadParameter("no detect-pivots outputs found")
+    gdf = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=parts[0].crs)
+    df = pivot_summary(gdf, {i: find_aoi(i)["utm_epsg"] for i in gdf["region"].unique()})
+    out = TABLES / "pivot_summary.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    console.print(df.round(1).to_string(index=False))
+    console.print(f"-> {out}")
+
+
 @app.command("prepare-fields")
 def prepare_fields(
     aoi_id: str = typer.Argument(...),
