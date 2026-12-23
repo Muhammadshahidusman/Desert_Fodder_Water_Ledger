@@ -44,7 +44,7 @@ if ledger is None:
     grace = load("grace_trend.csv")
     if grace is not None:
         st.subheader("Regional groundwater context (GRACE/GRACE-FO)")
-        st.dataframe(grace, use_container_width=True)
+        st.dataframe(grace, width="stretch")
     st.stop()
 
 regions = sorted(ledger["region"].unique())
@@ -73,7 +73,7 @@ with tab_ledger:
     st.bar_chart(
         sub.pivot_table(index="year", columns="crop_class", values="volume_mcm", aggfunc="sum")
     )
-    st.dataframe(sub, use_container_width=True)
+    st.dataframe(sub, width="stretch")
     st.download_button(
         "Download regional ledger (CSV)",
         ledger.to_csv(index=False).encode("utf-8"),
@@ -87,7 +87,7 @@ with tab_ledger:
             sens[sens["region"] == region].pivot_table(
                 index="year", columns="efficiency", values="volume_mcm"
             ),
-            use_container_width=True,
+            width="stretch",
         )
 
 with tab_ban:
@@ -96,7 +96,7 @@ with tab_ban:
         st.info("Run `dfwl build-ledger` to compute the ban comparison.")
     else:
         b = ban[ban["region"] == region]
-        st.dataframe(b, use_container_width=True)
+        st.dataframe(b, width="stretch")
         if (b["n_post_years"] == 0).all():
             st.warning(
                 "No post-ban season exists yet. The ban took effect on 16 November 2026; "
@@ -112,21 +112,21 @@ with tab_scen:
             "Water saved if perennial fodder area switched to seasonal fodder at the "
             "9,000 m3/ha MEWA reference."
         )
-        st.dataframe(sc[sc["region"] == region], use_container_width=True)
+        st.dataframe(sc[sc["region"] == region], width="stretch")
 
 with tab_val:
     st.markdown(f"**{LIMITATION}**")
     agr = load(f"agreement_{region}.csv")
     if agr is not None:
-        st.dataframe(agr.drop(columns=["limitation"], errors="ignore"), use_container_width=True)
+        st.dataframe(agr.drop(columns=["limitation"], errors="ignore"), width="stretch")
     grace = load("grace_trend.csv")
     if grace is not None:
         st.caption("GRACE/GRACE-FO storage trend (regional context, about 300 km resolution)")
-        st.dataframe(grace[grace["region"] == region], use_container_width=True)
+        st.dataframe(grace[grace["region"] == region], width="stretch")
     us = load("accuracy_us.csv")
     if us is not None:
         st.caption("US validation (CDL, CSB, OpenET)")
-        st.dataframe(us, use_container_width=True)
+        st.dataframe(us, width="stretch")
 
 with tab_map:
     grid = load("grid_5km.parquet")
@@ -135,4 +135,4 @@ with tab_map:
     else:
         g = grid[(grid["region"] == region) & (grid["year"] == year)]
         st.map(g.rename(columns={"lat": "latitude", "lon": "longitude"}), size="n_fields")
-        st.dataframe(g, use_container_width=True)
+        st.dataframe(g, width="stretch")
