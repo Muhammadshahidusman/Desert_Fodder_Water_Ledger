@@ -637,14 +637,18 @@ def validate_saudi(aoi_ids: list[str] = typer.Argument(None)) -> None:
 
     from dfwl.pivots.pipeline import fields_path
     from dfwl.pivots.score import score_pivots
-    from dfwl.reference import reference_path
-    from dfwl.tables import load_tables
+    from dfwl.reference import reference_all_fields, reference_path
+    from dfwl.tables import list_tables, load_tables
     from dfwl.validation.agreement import LIMITATION, agreement_table
 
     ids = aoi_ids or [r["id"] for r in aois()["transfer"]]
     preds = pd.read_parquet(TABLES / "crop_predictions.parquet")
     iou = settings()["scoring"]["iou_threshold"]
+    have_fy = {a for a, _, _ in list_tables("fy")}
     for aoi_id in ids:
+        if aoi_id not in have_fy:
+            console.print(f"[yellow]No fy tables for {aoi_id}; skipped[/yellow]")
+            continue
         table = load_tables("fy", [aoi_id])
         ftw = None
         ref_p = reference_path(aoi_id)
@@ -654,7 +658,8 @@ def validate_saudi(aoi_ids: list[str] = typer.Argument(None)) -> None:
             ref = gpd.read_parquet(ref_p)
             ref = ref[ref["year"] == years[0]] if "year" in ref else ref
             utm = f"EPSG:{find_aoi(aoi_id)['utm_epsg']}"
-            ftw = score_pivots(gpd.read_parquet(det), ref, utm, iou).as_dict()
+            ref_all = reference_all_fields(aoi_id, years[0])
+            ftw = score_pivots(gpd.read_parquet(det), ref, utm, iou, ref_all).as_dict()
         out = agreement_table(aoi_id, preds[preds["region"] == aoi_id], table, ftw)
         TABLES.mkdir(parents=True, exist_ok=True)
         out.to_csv(TABLES / f"agreement_{aoi_id}.csv", index=False)

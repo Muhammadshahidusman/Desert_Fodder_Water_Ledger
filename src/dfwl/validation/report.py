@@ -58,7 +58,10 @@ def us_accuracy(tables: Path) -> pd.DataFrame:
         for _, r in e[e["scale"] == "annual"].iterrows():
             v = float(r["rmse_pct_of_mean"])
             add("et_annual_rmse_pct_of_mean", r["held_out_region"], v, "<= 15", v <= 15)
-    for p in sorted(tables.glob("pivot_score_az_*.json")):
+    for p in sorted([*tables.glob("pivot_score_az_*.json"), *tables.glob("pivot_score_ca_*.json")]):
         s = json.loads(p.read_text(encoding="utf-8"))
-        add("pivot_f1_iou50", s["region"], s["f1"], ">= 0.90", s["f1"] >= 0.90)
+        # f1_mixed: recall on circular fields, precision against all reference fields
+        f1 = s.get("f1_mixed", s["f1"])
+        where = f"{s['region']} {s.get('year', '')}".strip()
+        add("pivot_f1_iou50", where, f1, ">= 0.90", f1 >= 0.90)
     return pd.DataFrame(rows, columns=["metric", "where", "value", "target", "meets_target"])
