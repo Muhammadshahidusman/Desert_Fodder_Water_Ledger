@@ -1,8 +1,7 @@
 # Model card: Desert Fodder Water Ledger
 
-Status: models implemented and tested on synthetic data. Metrics below are filled from
-`outputs/tables/` once the Earth Engine exports have run. No number is reported before
-it is computed.
+Status: models trained and evaluated on the full Earth Engine exports (2026-12-23).
+Metrics below come from `outputs/tables/`. No number is reported before it is computed.
 
 ## Models
 1. **Pivot detector.** Hough circle transform on seasonal max-NDVI (HLS, 30 m):
