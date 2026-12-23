@@ -384,6 +384,7 @@ def export_features(
     fields: Path = typer.Option(None, help="Fields GeoParquet (default from prepare-fields)"),
     kinds: str = typer.Option("fy,et", help="fy (crop features), et (monthly ET), or both"),
     skip_existing: bool = typer.Option(True, help="Skip tables already in data/raw/tables/"),
+    dry_run: bool = typer.Option(False, help="Only list the tables that would be exported"),
 ) -> None:
     """Launch Earth Engine table exports (Drive CSV) of per-field features."""
     import geopandas as gpd
@@ -395,20 +396,24 @@ def export_features(
     from dfwl.gee.features import et_table, field_year_table, fields_to_fc
     from dfwl.tables import have_table, table_name
 
-    init_ee()
     us = "geoid" in find_aoi(aoi_id)
     path = fields or interim_path(aoi_id if us else f"{aoi_id}_{year}")
     gdf = gpd.read_parquet(path)
-    aoi = aoi_geometry(aoi_id)
     size = int(settings()["features"]["upload_chunk"])
+    if not dry_run:
+        init_ee()
+        aoi = aoi_geometry(aoi_id)
     for k, part in enumerate(chunks(gdf, size)):
-        fc = fields_to_fc(json.loads(part.to_json(drop_id=True)))
         for kind in kinds.split(","):
             table = field_year_table if kind == "fy" else et_table
             name = table_name(kind, aoi_id, year, k)
             if skip_existing and have_table(name):
                 console.print(f"Skipped {name}: already downloaded")
                 continue
+            if dry_run:
+                console.print(f"Missing {name} ({len(part)} fields)")
+                continue
+            fc = fields_to_fc(json.loads(part.to_json(drop_id=True)))
             task = to_drive_table(table(fc, aoi, year, us=us), name)
             console.print(f"Started {name}: task {task.id} ({len(part)} fields)")
 
@@ -418,6 +423,7 @@ def export_era5(
     aoi_id: str = typer.Argument(...),
     year: int = typer.Argument(...),
     skip_existing: bool = typer.Option(True, help="Skip if already in data/raw/tables/"),
+    dry_run: bool = typer.Option(False, help="Only report whether it would be exported"),
 ) -> None:
     """Launch an export of AOI-mean daily ERA5-Land (for FAO-56 ETo)."""
     from dfwl.gee.aoi import aoi_geometry
@@ -429,6 +435,9 @@ def export_era5(
     name = table_name("era5", aoi_id, year)
     if skip_existing and have_table(name):
         console.print(f"Skipped {name}: already downloaded")
+        return
+    if dry_run:
+        console.print(f"Missing {name}")
         return
     init_ee()
     task = to_drive_table(era5_daily_means(aoi_geometry(aoi_id), year), name)
