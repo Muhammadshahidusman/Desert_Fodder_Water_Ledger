@@ -28,21 +28,25 @@ training:
 transfer:
   - id: sa_al_jawf
     name: Al Jawf (Basaita plain)
+    short_name: Al Jawf
     bbox: [37.6, 29.4, 39.2, 30.6]
     role: transfer
     utm_epsg: 32637
   - id: sa_tabuk
     name: Tabuk agricultural belt
+    short_name: Tabuk
     bbox: [36.0, 27.9, 37.8, 29.1]   # widened E and N on 2026-12-14 (vegetation outside the old box)
     role: transfer
     utm_epsg: 32637
   - id: sa_hail
     name: Hail region pivots
+    short_name: Hail
     bbox: [41.0, 26.9, 43.0, 28.2]   # widened E and N on 2026-12-14 (49% extra vegetation outside the old box)
     role: transfer
     utm_epsg: 32637
   - id: sa_wadi_ad_dawasir
     name: Wadi Ad-Dawasir
+    short_name: Wadi Ad-Dawasir
     bbox: [44.5, 19.7, 45.9, 21.0]   # widened S on 2026-12-14 (vegetation outside the old box)
     role: transfer
     utm_epsg: 32638

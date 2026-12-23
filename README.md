@@ -43,6 +43,10 @@ Every command is `uv run dfwl <command> --help`.
   with independent datasets: Fields of The World boundaries, ESA WorldCereal 2021,
   Sentinel-1 cut detection, the literature and GRACE/GRACE-FO.
 
+## Dashboard
+Public dashboard (regional totals and validation): https://muhammadshahidusman.github.io/Desert_Fodder_Water_Ledger/
+Rebuild its data with `uv run dfwl export-dashboard` (writes `docs/dashboard/data.json`).
+
 ## First results
 * All 21 Earth Engine datasets and their bands resolve (`dfwl check-assets`).
 * HLS v002 in Earth Engine is already reflectance: La Paz County 2023 red band p50 is

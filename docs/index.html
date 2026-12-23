@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desert Fodder Water Ledger: dashboard</title>
+<meta name="description" content="Open-data satellite estimates of center-pivot fodder and irrigation water in four Saudi regions, 2017 to 2026.">
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --s-per: #257de0; --s-sea: #f47230; --s-fal: #00b894; --s-one: #6a4ce2; --s-one-wash: rgba(106,76,226,0.12);
+  --good: #006c10; --critical: #dc3c3d; --banner: #fff7e0; --banner-border: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --s-per: #338ced; --s-sea: #e76624; --s-fal: #00a888; --s-one: #9887ef; --s-one-wash: rgba(152,135,239,0.16);
+    --good: #53c556; --critical: #eb6263; --banner: #2a2414; --banner-border: #d28e05;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --s-per: #338ced; --s-sea: #e76624; --s-fal: #00a888; --s-one: #9887ef; --s-one-wash: rgba(152,135,239,0.16);
+  --good: #53c556; --critical: #eb6263; --banner: #2a2414; --banner-border: #d28e05;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+header h1 { font-size: 26px; margin: 0 0 4px; font-weight: 650; }
+header p { margin: 0; color: var(--text-secondary); max-width: 760px; }
+.links { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+a { color: var(--s-per); }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.theme-btn { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.banner { margin: 18px 0; padding: 10px 14px; border-left: 4px solid var(--banner-border);
+  background: var(--banner); border-radius: 6px; font-size: 14px; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 20px 0 16px; align-items: center; }
+.filters .lbl { color: var(--text-secondary); font-size: 13px; margin-right: 4px; }
+.chip { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.chip:focus-visible, .theme-btn:focus-visible, .tbl-btn:focus-visible { outline: 2px solid var(--s-per); outline-offset: 2px; }
+.figs { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 600; margin-top: 2px; }
+.tile.hero .value { font-size: 52px; line-height: 1.1; }
+.tile .delta { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.full { margin-top: 12px; }
+h2 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; margin: 0 0 10px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.lk { width: 14px; height: 2px; display: inline-block; border-radius: 1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .val { fill: var(--text-primary); font-size: 11px; }
+.tbl-btn { margin-top: 8px; background: none; border: none; color: var(--s-per); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--text-secondary); font-weight: 500; }
+td.num, th.num { text-align: right; }
+.data-table { margin-top: 10px; overflow-x: auto; }
+.ok { color: var(--good); } .miss { color: var(--critical); } .na { color: var(--text-secondary); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  display: none; z-index: 10; min-width: 150px; }
+#tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+#tip .row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#tip .row b { font-weight: 600; }
+#tip .row .n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.mark:hover, .mark:focus { opacity: .78; outline: none; }
+footer { margin-top: 28px; color: var(--text-secondary); font-size: 13px; }
+footer p { margin: 6px 0; }
+@media (max-width: 860px) { .figs { grid-template-columns: 1fr 1fr; } .tile.hero { grid-column: 1 / -1; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <div class="topbar">
+    <header>
+      <h1>Desert Fodder Water Ledger</h1>
+      <p>Center pivots, crop classes and irrigation water in four Saudi regions, 2017 to 2026,
+      estimated from open satellite data. Models were trained and tested in Arizona and California.</p>
+      <div class="links">
+        <a href="https://github.com/Muhammadshahidusman/Desert_Fodder_Water_Ledger">Code on GitHub</a>
+        <a href="https://github.com/Muhammadshahidusman/Desert_Fodder_Water_Ledger/blob/main/docs/writeup.md">Technical write-up</a>
+        <a href="https://github.com/Muhammadshahidusman/Desert_Fodder_Water_Ledger/blob/main/docs/model_card.md">Model card</a>
+      </div>
+    </header>
+    <button class="theme-btn" id="theme" type="button">Dark mode</button>
+  </div>
+
+  <div class="banner"><strong>No field-level ground truth exists for Saudi Arabia.</strong>
+    Saudi numbers are model estimates checked by agreement with independent datasets, not by accuracy.
+    Results are regional totals only; no farm is shown or named. The 2026 season was mapped before the
+    ban on perennial fodder took effect on 2026-11-16, so changes here are not a ban effect.</div>
+
+  <div class="filters" role="group" aria-label="Region">
+    <span class="lbl">Region</span>
+    <div id="chips" style="display:contents"></div>
+  </div>
+
+  <section class="figs" aria-label="Headline figures">
+    <div class="card tile hero"><div class="label" id="hero-label">Irrigation water, 2026</div>
+      <div class="value" id="hero-value">-</div><div class="delta" id="hero-delta"></div></div>
+    <div class="card tile"><div class="label">Mapped pivot fields, 2026</div><div class="value" id="t-fields">-</div>
+      <div class="delta" id="t-fields-d"></div></div>
+    <div class="card tile"><div class="label">Perennial fodder share of water, 2026</div><div class="value" id="t-share">-</div>
+      <div class="delta" id="t-share-d"></div></div>
+    <div class="card tile"><div class="label">Perennial fodder water, 2017 to 2026</div><div class="value" id="t-per">-</div>
+      <div class="delta" id="t-per-d"></div></div>
+  </section>
+
+  <section class="card full">
+    <h2>Irrigation water by crop class</h2>
+    <p class="sub">Gross irrigation, million m3 per year (ET / 0.85 application efficiency).</p>
+    <div class="legend" id="leg-stack"></div>
+    <div id="c-stack"></div>
+    <button class="tbl-btn" type="button" data-t="t-stack" aria-expanded="false">Show table</button>
+    <div class="data-table" id="t-stack" hidden></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Total water with efficiency range</h2>
+      <p class="sub">Line: efficiency 0.85. Band: efficiency 0.90 (low) to 0.75 (high). Million m3.</p>
+      <div id="c-band"></div>
+      <button class="tbl-btn" type="button" data-t="t-band" aria-expanded="false">Show table</button>
+      <div class="data-table" id="t-band" hidden></div>
+    </section>
+    <section class="card">
+      <h2>Mapped pivot area</h2>
+      <p class="sub">Thousand ha of fields classified each year, all classes.</p>
+      <div id="c-area"></div>
+      <button class="tbl-btn" type="button" data-t="t-area" aria-expanded="false">Show table</button>
+      <div class="data-table" id="t-area" hidden></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Change in irrigation water, 2017 to 2026</h2>
+      <p class="sub">All crop classes, percent, by region.</p>
+      <div id="c-change"></div>
+    </section>
+    <section class="card">
+      <h2>GRACE/GRACE-FO water storage trend</h2>
+      <p class="sub">cm of water per year, April 2002 to September 2024. About 300 km resolution: regional context, not field validation.</p>
+      <div id="c-grace"></div>
+    </section>
+  </div>
+
+  <section class="card full">
+    <h2>US validation (ground truth: CDL, OpenET, Fields of The World)</h2>
+    <p class="sub">Trained in La Paz and Maricopa (Arizona). Imperial County (California) and 2024 are held out.</p>
+    <div class="data-table" id="t-us"></div>
+  </section>
+
+  <section class="card full">
+    <h2>Saudi agreement checks (no ground truth)</h2>
+    <p class="sub">Agreement with independent datasets. The Sentinel-1 cut proxy is uncalibrated, so that check is inconclusive.</p>
+    <div class="data-table" id="t-sa"></div>
+  </section>
+
+  <footer>
+    <p>Data: HLS, Sentinel-1, AlphaEarth embeddings, USDA CDL, OpenET, ERA5-Land, GRACE/GRACE-FO,
+      ESA WorldCereal 2021 and Fields of The World, all open. Pivots: Hough circles on HLS max-NDVI.
+      Crop class: LightGBM on NDVI phenology and AlphaEarth. ET: Kc = 0.903 x NDVI + 0.093 times ERA5-Land reference ET.</p>
+    <p>Water-productivity analysis at regional scale. Not for enforcement against individual farms.
+      Built by Muhammad Shahid Usman. Data generated <span id="gen"></span>.</p>
+  </footer>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const CLASSES = [
+  { id: "perennial_fodder", name: "Perennial fodder", v: "--s-per" },
+  { id: "seasonal_crop", name: "Seasonal crop", v: "--s-sea" },
+  { id: "fallow", name: "Fallow", v: "--s-fal" },
+];
+const US_LABELS = {
+  crop_macro_f1_spatial_cv: "Crop macro F1, 20 km spatial-block CV",
+  crop_macro_f1_imperial_holdout: "Crop macro F1, Imperial County hold-out",
+  crop_macro_f1_temporal_holdout: "Crop macro F1, 2024 hold-out",
+  et_annual_rmse_pct_of_mean: "Annual ET RMSE, % of mean OpenET",
+  pivot_f1_iou50: "Pivot F1 vs Fields of The World (IoU 0.5)",
+};
+const SA_LABELS = {
+  pivots_vs_ftw: "Pivots vs Fields of The World, F1",
+  worldcereal_2021_winter_cereals: "WorldCereal winter cereals not mapped perennial",
+  optical_vs_sentinel1: "Optical vs Sentinel-1 perennial agreement",
+  optical_vs_sentinel1_kappa: "Cohen's kappa, optical vs Sentinel-1",
+  al_jawf_count_vs_lopez_valencia_2020: "Al Jawf field count vs Lopez Valencia et al. 2020, % difference",
+};
+const WHERE = { az_la_paz: "La Paz", az_maricopa: "Maricopa", ca_imperial: "Imperial", C: "feature set C" };
+let D, region = "all";
+
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const fmt = (x, d = 0) => x == null ? "-" : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const txt = (parent, x, y, s, attrs = {}) => { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; };
+const niceStep = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+const regionName = id => (D.regions.find(r => r.id === id) || { name: id }).name;
+const inRegion = r => region === "all" || r.region === region;
+
+// tooltip
+const tip = document.getElementById("tip");
+function showTip(evt, title, rows) {
+  tip.replaceChildren();
+  const t = document.createElement("div"); t.className = "t"; t.textContent = title; tip.appendChild(t);
+  for (const [name, value, color] of rows) {
+    const r = document.createElement("div"); r.className = "row";
+    const n = document.createElement("span"); n.className = "n";
+    if (color) { const k = document.createElement("span"); k.className = "lk"; k.style.background = color; n.appendChild(k); }
+    n.appendChild(document.createTextNode(name));
+    const b = document.createElement("b"); b.textContent = value;
+    r.append(b, n); tip.appendChild(r);
+  }
+  tip.style.display = "block";
+  const x = evt.clientX ?? (evt.target.getBoundingClientRect().left + 10);
+  const y = evt.clientY ?? (evt.target.getBoundingClientRect().top);
+  const w = tip.offsetWidth;
+  tip.style.left = Math.min(x + 14, window.innerWidth - w - 8) + "px";
+  tip.style.top = (y + 14) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+function table(container, head, rows, numCols = []) {
+  const t = document.createElement("table");
+  const tr = document.createElement("tr");
+  head.forEach((h, i) => { const th = document.createElement("th"); th.textContent = h; if (numCols.includes(i)) th.className = "num"; tr.appendChild(th); });
+  const thead = document.createElement("thead"); thead.appendChild(tr); t.appendChild(thead);
+  const tb = document.createElement("tbody");
+  for (const r of rows) {
+    const row = document.createElement("tr");
+    r.forEach((c, i) => {
+      const td = document.createElement("td");
+      if (c && typeof c === "object") { td.textContent = c.text; td.className = c.cls || ""; }
+      else td.textContent = c;
+      if (numCols.includes(i)) td.classList.add("num");
+      row.appendChild(td);
+    });
+    tb.appendChild(row);
+  }
+  t.appendChild(tb);
+  container.replaceChildren(t);
+}
+
+// aggregates for the current selection
+function byYear() {
+  const years = [...new Set(D.ledger.map(r => r.year))].sort();
+  return years.map(y => {
+    const o = { year: y, total: 0, fields: 0, area: 0 };
+    for (const c of CLASSES) o[c.id] = 0;
+    for (const r of D.ledger) if (r.year === y && inRegion(r)) {
+      o[r.crop_class] += r.volume_mcm; o.total += r.volume_mcm; o.fields += r.n_fields; o.area += r.area_ha;
+    }
+    return o;
+  });
+}
+
+function axisY(g, x0, x1, yScale, max, ticks, fmtTick) {
+  for (let i = 0; i <= ticks; i++) {
+    const v = max * i / ticks, y = yScale(v);
+    el("line", { x1: x0, x2: x1, y1: y, y2: y, stroke: i === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }, g);
+    txt(g, x0 - 6, y + 4, fmtTick(v), { "text-anchor": "end" });
+  }
+}
+const tickFmt = v => v >= 10000 ? fmt(v / 1000) + "K" : fmt(v);
+
+function drawStack(rows) {
+  const W = 1040, H = 300, m = { l: 52, r: 12, t: 16, b: 26 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Stacked columns of irrigation water by crop class and year" });
+  const max = niceMax(Math.max(...rows.map(r => r.total)) * 1.08);
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  axisY(svg, m.l, W - m.r, y, max, 4, tickFmt);
+  const band = (W - m.l - m.r) / rows.length, bw = Math.min(24, band * 0.5);
+  rows.forEach((r, i) => {
+    const cx = m.l + band * (i + 0.5);
+    let acc = 0;
+    const segs = CLASSES.filter(c => r[c.id] > 0);
+    segs.forEach((c, j) => {
+      const y0 = y(acc), y1 = y(acc + r[c.id]); acc += r[c.id];
+      const h = Math.max(y0 - y1 - (j > 0 ? 2 : 0), 0.5);
+      const top = j === segs.length - 1;
+      const x = cx - bw / 2, yy = y1;
+      const p = top && h > 4
+        ? `M${x},${yy + h} V${yy + 4} Q${x},${yy} ${x + 4},${yy} H${x + bw - 4} Q${x + bw},${yy} ${x + bw},${yy + 4} V${yy + h} Z`
+        : `M${x},${yy} H${x + bw} V${yy + h} H${x} Z`;
+      const path = el("path", { d: p, fill: css(c.v), class: "mark", tabindex: 0,
+        "aria-label": `${r.year} ${c.name}: ${fmt(r[c.id], 1)} million m3` }, svg);
+      const show = e => showTip(e, `${r.year}`, [
+        ...CLASSES.map(k => [k.name, fmt(r[k.id], 1) + " mcm", css(k.v)]), ["Total", fmt(r.total, 1) + " mcm", null]]);
+      path.addEventListener("pointermove", show); path.addEventListener("focus", show);
+      path.addEventListener("pointerleave", hideTip); path.addEventListener("blur", hideTip);
+    });
+    txt(svg, cx, H - 8, String(r.year), { "text-anchor": "middle" });
+    if (i === 0 || i === rows.length - 1) txt(svg, cx, y(r.total) - 6, fmt(r.total), { "text-anchor": "middle", class: "val" });
+  });
+  document.getElementById("c-stack").replaceChildren(svg);
+  table(document.getElementById("t-stack"), ["Year", ...CLASSES.map(c => c.name + " (mcm)"), "Total (mcm)", "Fields"],
+    rows.map(r => [r.year, ...CLASSES.map(c => fmt(r[c.id], 1)), fmt(r.total, 1), fmt(r.fields)]), [1, 2, 3, 4, 5]);
+}
+
+function lineChart(id, rows, key, opts) {
+  const W = 520, H = 240, m = { l: 48, r: 16, t: 14, b: 26 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.label });
+  const hiVals = rows.map(r => opts.hi ? r[opts.hi] : r[key]);
+  const max = niceMax(Math.max(...hiVals) * 1.08);
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  const x = i => m.l + (W - m.l - m.r) * (rows.length === 1 ? 0.5 : i / (rows.length - 1));
+  axisY(svg, m.l, W - m.r, y, max, 4, opts.tick || tickFmt);
+  rows.forEach((r, i) => { if (i % 3 === 0 || i === rows.length - 1) txt(svg, x(i), H - 8, String(r.year), { "text-anchor": "middle" }); });
+  if (opts.hi) {
+    const top = rows.map((r, i) => `${x(i)},${y(r[opts.hi])}`).join(" L");
+    const bot = rows.map((r, i) => `${x(i)},${y(r[opts.lo])}`).reverse().join(" L");
+    el("path", { d: `M${top} L${bot} Z`, fill: css("--s-one-wash") }, svg);
+  }
+  el("path", { d: "M" + rows.map((r, i) => `${x(i)},${y(r[key])}`).join(" L"), fill: "none", stroke: css("--s-one"),
+    "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  const last = rows.length - 1;
+  el("circle", { cx: x(last), cy: y(rows[last][key]), r: 4, fill: css("--s-one"), stroke: css("--surface-1"), "stroke-width": 2 }, svg);
+  txt(svg, x(last) - 8, y(rows[last][key]) - 16, opts.fmtV(rows[last][key]), { "text-anchor": "end", class: "val" });
+  const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0,
+    "aria-label": opts.label + ". Use the table for values." }, svg);
+  hit.addEventListener("pointermove", e => {
+    const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
+    const i = Math.max(0, Math.min(last, Math.round((px - m.l) / ((W - m.l - m.r) / Math.max(last, 1)))));
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    showTip(e, String(rows[i].year), opts.tipRows(rows[i]));
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  document.getElementById(id).replaceChildren(svg);
+}
+
+function hbars(id, items, unit, label) {
+  const W = 520, rowH = 34, m = { l: 120, r: 60, t: 6, b: 22 };
+  const H = m.t + m.b + rowH * items.length;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
+  const minV = Math.min(0, ...items.map(d => d.v)), maxV = Math.max(0, ...items.map(d => d.v));
+  const big = Math.max(Math.abs(minV), Math.abs(maxV));
+  const step = niceStep(big / 4);
+  const lo = minV < 0 ? -Math.ceil(-minV / step) * step : 0, hi = maxV > 0 ? Math.ceil(maxV / step) * step : 0;
+  const x = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  const nd = step < 1 ? 1 : 0;
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    const xx = x(v), zero = Math.abs(v) < step / 2;
+    el("line", { x1: xx, x2: xx, y1: m.t, y2: H - m.b, stroke: zero ? css("--axis") : css("--grid"), "stroke-width": 1 }, svg);
+    txt(svg, xx, H - 6, fmt(zero ? 0 : v, nd), { "text-anchor": "middle" });
+  }
+  items.forEach((d, i) => {
+    const cy = m.t + rowH * (i + 0.5), bh = 18, x0 = x(0), x1 = x(d.v);
+    const left = Math.min(x0, x1), w = Math.max(Math.abs(x1 - x0), 1);
+    const r = Math.min(4, w);
+    const neg = d.v < 0;
+    const p = neg
+      ? `M${x0},${cy - bh / 2} H${left + r} Q${left},${cy - bh / 2} ${left},${cy - bh / 2 + r} V${cy + bh / 2 - r} Q${left},${cy + bh / 2} ${left + r},${cy + bh / 2} H${x0} Z`
+      : `M${x0},${cy - bh / 2} H${x1 - r} Q${x1},${cy - bh / 2} ${x1},${cy - bh / 2 + r} V${cy + bh / 2 - r} Q${x1},${cy + bh / 2} ${x1 - r},${cy + bh / 2} H${x0} Z`;
+    const path = el("path", { d: p, fill: css("--s-one"), class: "mark", tabindex: 0, "aria-label": `${d.name}: ${fmt(d.v, d.nd)} ${unit}`,
+      opacity: region === "all" || d.id === region ? 1 : 0.35 }, svg);
+    const show = e => showTip(e, d.name, [[unit, fmt(d.v, d.nd), css("--s-one")], ...(d.extra || [])]);
+    path.addEventListener("pointermove", show); path.addEventListener("focus", show);
+    path.addEventListener("pointerleave", hideTip); path.addEventListener("blur", hideTip);
+    txt(svg, m.l - 8, cy + 4, d.name, { "text-anchor": "end", class: "val" });
+    // value sits past the zero line, clear of the region names
+    txt(svg, neg ? x0 + 6 : x1 + 6, cy + 4, fmt(d.v, d.nd), { "text-anchor": "start", class: "val" });
+  });
+  document.getElementById(id).replaceChildren(svg);
+}
+
+function renderTiles(rows) {
+  const first = rows[0], last = rows[rows.length - 1];
+  const name = region === "all" ? "4 regions" : regionName(region);
+  document.getElementById("hero-label").textContent = `Irrigation water, ${last.year}, ${name}`;
+  document.getElementById("hero-value").textContent = fmt(last.total) + " mcm";
+  const ch = 100 * (last.total / first.total - 1);
+  document.getElementById("hero-delta").textContent = `${ch > 0 ? "+" : ""}${fmt(ch, 1)}% vs ${first.year} (${fmt(first.total)} mcm)`;
+  document.getElementById("t-fields").textContent = fmt(last.fields);
+  document.getElementById("t-fields-d").textContent = `${fmt(first.fields)} in ${first.year}`;
+  document.getElementById("t-share").textContent = fmt(100 * last.perennial_fodder / last.total) + "%";
+  document.getElementById("t-share-d").textContent = `${fmt(100 * first.perennial_fodder / first.total)}% in ${first.year}`;
+  const pc = 100 * (last.perennial_fodder / first.perennial_fodder - 1);
+  document.getElementById("t-per").textContent = `${pc > 0 ? "+" : ""}${fmt(pc)}%`;
+  document.getElementById("t-per-d").textContent = `${fmt(first.perennial_fodder)} to ${fmt(last.perennial_fodder)} mcm`;
+}
+
+function renderBand(rows) {
+  const sens = (D.sensitivity || []).filter(inRegion);
+  const by = rows.map(r => {
+    const o = { year: r.year, mid: r.total, lo: 0, hi: 0 };
+    for (const s of sens) if (s.year === r.year) {
+      if (s.efficiency === 0.9) o.lo += s.volume_mcm;
+      if (s.efficiency === 0.75) o.hi += s.volume_mcm;
+    }
+    return o;
+  });
+  lineChart("c-band", by, "mid", { label: "Line of total irrigation water with efficiency band", hi: "hi", lo: "lo",
+    fmtV: v => fmt(v) + " mcm",
+    tipRows: r => [["Efficiency 0.75", fmt(r.hi) + " mcm", null], ["Efficiency 0.85", fmt(r.mid) + " mcm", css("--s-one")], ["Efficiency 0.90", fmt(r.lo) + " mcm", null]] });
+  table(document.getElementById("t-band"), ["Year", "Efficiency 0.90 (mcm)", "0.85 (mcm)", "0.75 (mcm)"],
+    by.map(r => [r.year, fmt(r.lo, 1), fmt(r.mid, 1), fmt(r.hi, 1)]), [1, 2, 3]);
+}
+
+function renderArea(rows) {
+  const a = rows.map(r => ({ year: r.year, k: r.area / 1000, fields: r.fields }));
+  lineChart("c-area", a, "k", { label: "Line of mapped pivot area by year", fmtV: v => fmt(v, 1) + "K ha", tick: v => fmt(v),
+    tipRows: r => [["Area", fmt(r.k * 1000) + " ha", css("--s-one")], ["Fields", fmt(r.fields), null]] });
+  table(document.getElementById("t-area"), ["Year", "Area (ha)", "Fields"], a.map(r => [r.year, fmt(r.k * 1000), fmt(r.fields)]), [1, 2]);
+}
+
+function renderRegionBars() {
+  const yrs = [...new Set(D.ledger.map(r => r.year))].sort(), y0 = yrs[0], y1 = yrs[yrs.length - 1];
+  const items = D.regions.map(rg => {
+    const tot = y => D.ledger.filter(r => r.region === rg.id && r.year === y).reduce((s, r) => s + r.volume_mcm, 0);
+    const a = tot(y0), b = tot(y1);
+    return { id: rg.id, name: rg.name, v: 100 * (b / a - 1), nd: 1, extra: [[`${y0}`, fmt(a) + " mcm", null], [`${y1}`, fmt(b) + " mcm", null]] };
+  });
+  hbars("c-change", items, "% change", "Bars of percent change in irrigation water by region");
+  const g = (D.grace_trend || []).map(r => ({ id: r.region, name: regionName(r.region), v: r.trend_cm_per_year, nd: 2,
+    extra: [["Months", fmt(r.n_months), null]] }));
+  if (g.length) hbars("c-grace", g, "cm per year", "Bars of GRACE water storage trend by region");
+}
+
+function renderValidation() {
+  const status = m => m === true ? { text: "Met", cls: "ok" } : m === false ? { text: "Missed", cls: "miss" } : { text: "Reported", cls: "na" };
+  const icon = m => m === true ? "✓ " : m === false ? "✗ " : "";
+  const us = (D.us_accuracy || []).map(r => {
+    const s = status(r.target === "reported" ? null : r.meets_target);
+    const w = r.where.split(" ");
+    return [US_LABELS[r.metric] || r.metric, (WHERE[w[0]] || w[0]) + (w[1] ? " " + w[1] : ""), fmt(r.value, 3), r.target,
+      { text: icon(r.target === "reported" ? null : r.meets_target) + s.text, cls: s.cls }];
+  });
+  table(document.getElementById("t-us"), ["Metric", "Where", "Value", "Target", "Status"], us, [2]);
+  const sa = (D.saudi_checks || []).map(r => {
+    const pct = ["worldcereal_2021_winter_cereals", "optical_vs_sentinel1"].includes(r.check);
+    const v = pct ? fmt(100 * r.value, 1) + "%" : r.check.startsWith("al_jawf") ? fmt(r.value, 1) + "%" : fmt(r.value, 3);
+    const s = status(r.meets_target);
+    return [SA_LABELS[r.check] || r.check, regionName(r.region), v, r.target, { text: icon(r.meets_target) + s.text, cls: s.cls }];
+  });
+  table(document.getElementById("t-sa"), ["Check", "Region", "Value", "Target", "Status"], sa, [2]);
+}
+
+function legend() {
+  const leg = document.getElementById("leg-stack"); leg.replaceChildren();
+  for (const c of CLASSES) {
+    const s = document.createElement("span"); const sw = document.createElement("i"); sw.className = "sw"; sw.style.background = css(c.v);
+    s.append(sw, document.createTextNode(c.name)); leg.appendChild(s);
+  }
+}
+
+function render() {
+  const rows = byYear();
+  renderTiles(rows); legend(); drawStack(rows); renderBand(rows); renderArea(rows); renderRegionBars(); renderValidation();
+  document.getElementById("gen").textContent = D.generated;
+}
+
+function chips() {
+  const box = document.getElementById("chips");
+  const all = [{ id: "all", name: "All 4 regions" }, ...D.regions];
+  for (const r of all) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = r.name;
+    b.setAttribute("aria-pressed", r.id === region ? "true" : "false");
+    b.addEventListener("click", () => {
+      region = r.id; box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true"); render();
+    });
+    box.appendChild(b);
+  }
+}
+
+document.querySelectorAll(".tbl-btn").forEach(b => b.addEventListener("click", () => {
+  const t = document.getElementById(b.dataset.t); t.hidden = !t.hidden;
+  b.textContent = t.hidden ? "Show table" : "Hide table"; b.setAttribute("aria-expanded", String(!t.hidden));
+}));
+
+const themeBtn = document.getElementById("theme");
+function isDark() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+function syncTheme() { themeBtn.textContent = isDark() ? "Light mode" : "Dark mode"; }
+themeBtn.addEventListener("click", () => { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; syncTheme(); if (D) render(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { syncTheme(); if (D) render(); });
+syncTheme();
+
+fetch("dashboard/data.json").then(r => r.json()).then(d => { D = d; chips(); render(); })
+  .catch(() => { document.getElementById("hero-value").textContent = "Data failed to load"; });
+</script>
+</body>
+</html>

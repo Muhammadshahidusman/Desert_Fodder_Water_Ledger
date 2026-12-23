@@ -684,5 +684,18 @@ def report_us() -> None:
     console.print(out.to_string(index=False))
 
 
+@app.command("export-dashboard")
+def export_dashboard(
+    out: Path = typer.Option(Path("docs/dashboard/data.json"), help="JSON for docs/index.html"),
+) -> None:
+    """Write region-year totals and validation tables for the public dashboard."""
+    from dfwl.dashboard import build_dashboard_data
+
+    data = build_dashboard_data(TABLES)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
+    console.print(f"Wrote {out} ({out.stat().st_size:,} bytes, {len(data['ledger'])} ledger rows)")
+
+
 if __name__ == "__main__":
     app()
