@@ -49,6 +49,10 @@ Every command is `uv run dfwl <command> --help`.
   0.20 (L30 and S30).
 * GRACE/GRACE-FO water storage fell in all 4 regions from April 2002 to September 2024:
   Al Jawf -1.02, Tabuk -0.93, Hail -1.23, Wadi Ad-Dawasir -0.57 cm per year.
+* Pivot detection, 2023 to 2025, agreement with Fields of The World at IoU >= 0.5:
+  F1 0.30 in La Paz and Maricopa, 0.60 to 0.73 in the 4 Saudi regions. Active pivot area
+  fell 23% to 36% from 2023 to 2026 in all 4 Saudi regions (detection only, cause not
+  identified). Details: docs/results/pivot_detection_2026-12-22.md.
 
 ## Data
 All open. Licences: `docs/data_licences.md`. Earth Engine for rasters; two reference

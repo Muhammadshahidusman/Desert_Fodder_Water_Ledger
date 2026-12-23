@@ -6,9 +6,11 @@ it is computed.
 
 ## Models
 1. **Pivot detector.** Hough circle transform on seasonal max-NDVI (HLS, 30 m):
-   NDVI >= 0.45 mask, Canny edges, radius 150 to 900 m, peak threshold 0.35, circles
-   with a vegetated fraction below 0.5 dropped. Tiled with overlap for county-size
-   rasters. Optional U-Net only if Hough F1 < 0.90 (PRD F4).
+   NDVI >= 0.45 mask, Canny edges, radius 250 to 900 m, peak threshold 0.35. A circle
+   is kept if its vegetated share is >= 0.5 and exceeds the share in the ring 1.1r to
+   1.3r by >= 0.5, then overlapping circles are suppressed. Radius and contrast were
+   tuned on La Paz 2023 only (`dfwl tune-pivots`). Tiled with overlap. Optional U-Net
+   only if Hough F1 < 0.90 (PRD F4).
 2. **Crop classifier.** LightGBM (400 trees, learning rate 0.05, seed 42), classes
    `perennial_fodder`, `seasonal_crop`, `fallow`. Feature sets: A phenology and
    harmonics from 10-day NDVI composites, B AlphaEarth 64-band annual embedding,
@@ -30,7 +32,9 @@ it is computed.
 ## Evaluation
 | Metric | Target | Result |
 |---|---|---|
-| Pivot F1 at IoU >= 0.5 vs circular CSB fields (Arizona) | >= 0.90 | pending; see the CSB caveat below |
+| Pivot F1 at IoU >= 0.5 vs FTW, Arizona 2023 (La Paz tuned, Maricopa) | >= 0.90 | 0.30 and 0.30 (target missed) |
+| Pivot F1 vs FTW, Imperial hold-out 2023 | reported | 0.00 (FTW circles below min radius) |
+| Pivot F1 vs FTW, Saudi AOIs 2024 and 2025 (agreement) | reported | 0.60 to 0.73 |
 | Crop macro F1, 20 km spatial block CV | >= 0.85 | pending |
 | Crop macro F1, Imperial County hold-out | >= 0.80 | pending |
 | Crop macro F1, 2024 temporal hold-out | reported | pending |
@@ -47,10 +51,13 @@ Water-productivity analytics and policy scenario analysis at regional level. Not
 enforcement against individual farms. The app shows a 5 km grid, not single fields.
 
 ## Limitations
-* **CSB as the pivot reference.** CSB polygons follow 30 m CDL pixels and usually hold a
-  pivot inside a larger square or merged field. Only 7 (La Paz), 29 (Maricopa) and 44
-  (Imperial) CSB polygons pass circularity >= 0.85 and 5 to 260 ha. The US pivot F1
-  reference needs a decision before it is reported.
+* **Pivot reference.** CSB keeps only 7 to 44 circles per county, so the US reference is
+  Fields of The World (FTW, ADR-0004, owner to confirm). FTW is a model output: pivot F1
+  is agreement with FTW. Recall uses FTW circles (circularity >= 0.85); precision uses
+  all FTW fields of 5 to 260 ha (a pivot inside a square field still has IoU 0.785).
+* **Pivot detector misses the PRD target.** US F1 0.30 is far below 0.90. Pivots under
+  250 m radius (about 20 ha) are not detected; Imperial's FTW circles are mostly smaller.
+  Areas step with whole 30 m pixels of radius. A U-Net (PRD F4) is the planned upgrade.
 * **Domain shift.** Arizona alfalfa is cut 6 to 9 times a year; Saudi alfalfa is often
   cut 8 to 10 times. Dust and haze differ. Agreement checks, not accuracy, cover this.
 * **Irrigation efficiency.** Volumes use 0.85 with sensitivity at 0.75 and 0.90.
