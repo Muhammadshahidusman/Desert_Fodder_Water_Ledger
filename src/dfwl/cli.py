@@ -383,6 +383,7 @@ def export_features(
     year: int = typer.Argument(...),
     fields: Path = typer.Option(None, help="Fields GeoParquet (default from prepare-fields)"),
     kinds: str = typer.Option("fy,et", help="fy (crop features), et (monthly ET), or both"),
+    skip_existing: bool = typer.Option(True, help="Skip tables already in data/raw/tables/"),
 ) -> None:
     """Launch Earth Engine table exports (Drive CSV) of per-field features."""
     import geopandas as gpd
@@ -392,7 +393,7 @@ def export_features(
     from dfwl.gee.auth import init_ee
     from dfwl.gee.export import to_drive_table
     from dfwl.gee.features import et_table, field_year_table, fields_to_fc
-    from dfwl.tables import table_name
+    from dfwl.tables import have_table, table_name
 
     init_ee()
     us = "geoid" in find_aoi(aoi_id)
@@ -405,21 +406,31 @@ def export_features(
         for kind in kinds.split(","):
             table = field_year_table if kind == "fy" else et_table
             name = table_name(kind, aoi_id, year, k)
+            if skip_existing and have_table(name):
+                console.print(f"Skipped {name}: already downloaded")
+                continue
             task = to_drive_table(table(fc, aoi, year, us=us), name)
             console.print(f"Started {name}: task {task.id} ({len(part)} fields)")
 
 
 @app.command("export-era5")
-def export_era5(aoi_id: str = typer.Argument(...), year: int = typer.Argument(...)) -> None:
+def export_era5(
+    aoi_id: str = typer.Argument(...),
+    year: int = typer.Argument(...),
+    skip_existing: bool = typer.Option(True, help="Skip if already in data/raw/tables/"),
+) -> None:
     """Launch an export of AOI-mean daily ERA5-Land (for FAO-56 ETo)."""
     from dfwl.gee.aoi import aoi_geometry
     from dfwl.gee.auth import init_ee
     from dfwl.gee.export import to_drive_table
     from dfwl.gee.features import era5_daily_means
-    from dfwl.tables import table_name
+    from dfwl.tables import have_table, table_name
 
-    init_ee()
     name = table_name("era5", aoi_id, year)
+    if skip_existing and have_table(name):
+        console.print(f"Skipped {name}: already downloaded")
+        return
+    init_ee()
     task = to_drive_table(era5_daily_means(aoi_geometry(aoi_id), year), name)
     console.print(f"Started {name}: task {task.id}")
 

@@ -24,6 +24,11 @@ def table_name(kind: str, aoi_id: str, year: int, chunk: int | None = None) -> s
     return f"{kind}_{aoi_id}_{year}" + (f"_c{chunk}" if chunk is not None else "")
 
 
+def have_table(name: str, directory: Path | None = None) -> bool:
+    """True if the export `name` was already downloaded (skip re-exporting it)."""
+    return ((directory or TABLE_DIR) / f"{name}.csv").exists()
+
+
 def list_tables(kind: str, directory: Path | None = None) -> list[tuple[str, int, Path]]:
     out = []
     for p in sorted((directory or TABLE_DIR).glob(f"{kind}_*.csv")):
