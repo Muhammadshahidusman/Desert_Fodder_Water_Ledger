@@ -53,9 +53,10 @@ Every command is `uv run dfwl <command> --help`.
   F1 0.30 in La Paz and Maricopa, 0.60 to 0.73 in the 4 Saudi regions. Active pivot area
   fell 23% to 36% from 2023 to 2026 in all 4 Saudi regions (detection only, cause not
   identified). Details: docs/results/pivot_detection_2026-12-22.md.
-* Crop classes (preliminary): macro F1 0.896 in spatial-block CV, 0.939 on the 2024
-  hold-out. ET: annual RMSE 13.7% to 16.4% of mean OpenET ET. Estimated perennial fodder
-  water use fell about 51% to 54% from 2017 to 2025/2026 in Al Jawf, Tabuk and Hail.
+* Crop classes: macro F1 0.896 in spatial-block CV, 0.869 on the Imperial County hold-out,
+  0.939 on the 2024 hold-out. ET: annual RMSE 13.7% to 16.5% of mean OpenET ET. Estimated
+  irrigation water use in the 4 Saudi regions fell 39.1% from 2017 to 2026 (4,077 to 2,484
+  mcm); perennial fodder volume fell 23% to 54% by region. 2026 is before the ban.
   No field-level ground truth exists in Saudi Arabia. Details:
   docs/results/pipeline_results_2026-12-23.md.
 

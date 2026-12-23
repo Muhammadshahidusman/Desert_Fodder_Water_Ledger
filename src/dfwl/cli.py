@@ -532,6 +532,13 @@ def fit_et() -> None:
     )
     console.print(scores.round(3).to_string(index=False))
     console.print(f"Kc = {model.slope:.3f} x NDVI + {model.intercept:.3f}")
+    pred = scores.attrs.get("annual_pred")
+    if pred is not None and len(pred):
+        from dfwl.et.plots import plot_et_heldout
+
+        pred.to_parquet(TABLES / "et_heldout_annual.parquet")
+        fig = plot_et_heldout(pred, OUTPUT_DIR / "figures" / "et_heldout_annual.png")
+        console.print(f"Figure: {fig}")
 
 
 @app.command("apply-et")

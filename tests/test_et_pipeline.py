@@ -74,3 +74,14 @@ def test_net_of_rain_threshold():
     t = pd.DataFrame({"et_mm_year": [1000.0, 50.0]})
     assert net_of_rain(t, 60)["et_mm_year"].tolist() == [1000.0, 50.0]
     assert net_of_rain(t, 150)["et_mm_year"].tolist() == [880.0, 0.0]
+
+
+def test_heldout_annual_predictions_and_plot(tmp_path):
+    from dfwl.et.plots import plot_et_heldout
+
+    _, scores = fit_and_score(to_long(_et_table()))
+    pred = scores.attrs["annual_pred"]
+    assert {"region", "field_id", "year", "et_mm", "pred_mm"} <= set(pred.columns)
+    assert len(pred) > 0
+    out = plot_et_heldout(pred, tmp_path / "et.png")
+    assert out.exists() and out.stat().st_size > 1000

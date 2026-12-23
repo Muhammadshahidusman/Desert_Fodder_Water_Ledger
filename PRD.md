@@ -95,11 +95,11 @@ Sequence Boundaries and Fields of The World. Full licence table:
 | Week | Milestone | Exit criteria | Status |
 |---|---|---|---|
 | 1 | Setup, AOIs, data checks | `dfwl check-assets` all green; Saudi AOIs refined; HLS scale confirmed | Done |
-| 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | In progress: detection and scoring code tested; needs max-NDVI exports and a US reference decision (TRD 9.5) |
-| 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | In progress: benchmark code tested on synthetic data; needs field table exports |
-| 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | In progress: Kc fit code tested on synthetic data; needs field ET exports |
-| 5 | Saudi transfer | 2017 to 2026 inventory; agreement table (FTW, WorldCereal, S1, literature) | In progress: inventory and agreement code tested; needs Saudi exports |
-| 6 | Water ledger | Regional ledger, ban before/after, WaPOR and GRACE cross-checks | In progress: ledger code tested; GRACE trend done; WaPOR cross-check not started |
+| 2 | Pivot detection | Hough baseline; F1 vs circular CSB fields reported | Done: F1 0.30 vs FTW (target missed); FTW as US reference pending owner (ADR-0004) |
+| 3 | Crop classification | Benchmark table: phenology vs AlphaEarth vs combined | Done: set C, spatial CV 0.896, Imperial 0.869, 2024 hold-out 0.939 |
+| 4 | ET model | Kc model vs OpenET with RMSE, bias, R2 plots | Done: annual RMSE 13.7% to 16.5% of mean (2 of 3 counties miss 15%); figure outputs/figures/et_heldout_annual.png |
+| 5 | Saudi transfer | 2017 to 2026 inventory; agreement table (FTW, WorldCereal, S1, literature) | Done: agreement tables for 4 regions (docs/results/pipeline_results_2026-12-23.md) |
+| 6 | Water ledger | Regional ledger, ban before/after, WaPOR and GRACE cross-checks | Mostly done: ledger 2017 to 2026 and GRACE trend; WaPOR cross-check not started; post-ban season not yet observed |
 | 7 | App and hardening | Streamlit app deployed; tests and CI; model card | In progress: app and tests done; not deployed; CI not yet run (no remote) |
 | 8 | Launch | Write-up, client brief (with Arabic summary), video, outreach | Not started |
 

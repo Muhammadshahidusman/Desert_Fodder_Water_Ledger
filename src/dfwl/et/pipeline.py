@@ -43,12 +43,14 @@ def fit_and_score(long: pd.DataFrame) -> tuple[KcModel, pd.DataFrame]:
 
     Returns the model fitted on all regions and a score table with rows for each
     held-out region at monthly and annual scale (mm), and annual RMSE / mean ET.
+    The held-out annual predictions (region, field_id, year, et_mm, pred_mm) are in
+    `scores.attrs["annual_pred"]`.
     """
     d = long.dropna(subset=["ndvi", "eto_mm", "et_mm"]).copy()
     days = _days(d["year"], d["month"])
     d["eto_day"] = d["eto_mm"] / days
     d["et_day"] = d["et_mm"] / days
-    rows = []
+    rows, preds = [], []
     for region in sorted(d["region"].unique()):
         tr, te = d[d["region"] != region], d[d["region"] == region].copy()
         if tr.empty or te.empty:
@@ -58,6 +60,7 @@ def fit_and_score(long: pd.DataFrame) -> tuple[KcModel, pd.DataFrame]:
         monthly = regression_scores(te["et_mm"], te["pred_mm"])
         ann = te.groupby(["field_id", "year"])[["et_mm", "pred_mm"]].sum(min_count=12).dropna()
         annual = regression_scores(ann["et_mm"], ann["pred_mm"])
+        preds.append(ann.reset_index().assign(region=region))
         mean_et = float(ann["et_mm"].mean()) if len(ann) else float("nan")
         for scale, sc in (("monthly", monthly), ("annual", annual)):
             rows.append(
@@ -72,6 +75,7 @@ def fit_and_score(long: pd.DataFrame) -> tuple[KcModel, pd.DataFrame]:
     scores = pd.DataFrame(rows)
     if not scores.empty:
         scores["rmse_pct_of_mean"] = 100 * scores["rmse"] / scores["mean_obs_mm"]
+    scores.attrs["annual_pred"] = pd.concat(preds, ignore_index=True) if preds else pd.DataFrame()
     final = fit_kc(d["ndvi"], d["eto_day"], d["et_day"])
     return final, scores
 
