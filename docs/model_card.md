@@ -27,18 +27,22 @@ it is computed.
   perennial fodder, 61 is fallow, other crops are seasonal. CDL 37 (other hay) is held
   out and reported. Any crop field-year with max NDVI < 0.3 is fallow.
 * Years: training 2019 to 2023, temporal hold-out 2024.
-* Counts per class: pending (`crop_benchmark.csv`).
+* Counts per class, La Paz and Maricopa 2019 to 2023 (spatial CV): 17,605 perennial
+  fodder, 7,051 seasonal, 5,125 fallow; 29,781 field-years.
 
 ## Evaluation
 | Metric | Target | Result |
 |---|---|---|
 | Pivot F1 at IoU >= 0.5 vs FTW, Arizona 2023 (La Paz tuned, Maricopa) | >= 0.90 | 0.30 and 0.30 (target missed) |
 | Pivot F1 vs FTW, Imperial hold-out 2023 | reported | 0.00 (FTW circles below min radius) |
-| Pivot F1 vs FTW, Saudi AOIs 2024 and 2025 (agreement) | reported | 0.60 to 0.73 |
-| Crop macro F1, 20 km spatial block CV | >= 0.85 | pending |
-| Crop macro F1, Imperial County hold-out | >= 0.80 | pending |
-| Crop macro F1, 2024 temporal hold-out | reported | pending |
-| Annual ET RMSE / mean OpenET ET | <= 15% | pending |
+| Pivot F1 vs FTW, Saudi AOIs 2024 and 2025 (agreement) | >= 0.85 | 0.60 to 0.73 (missed) |
+| Crop macro F1, 20 km spatial block CV (feature set C) | >= 0.85 | 0.896 (std 0.014) |
+| Crop macro F1, Imperial County hold-out | >= 0.80 | 0.814 (preliminary: 1,648 of about 6,000 field-years exported) |
+| Crop macro F1, 2024 temporal hold-out | reported | 0.939 |
+| Annual ET RMSE / mean OpenET ET, leave-one-county-out | <= 15% | La Paz 16.4% (missed), Maricopa 14.8%, Imperial 13.7% |
+| Saudi optical vs Sentinel-1 perennial agreement | >= 85% | 33% to 43%, kappa -0.20 to -0.11 (missed) |
+| Saudi WorldCereal 2021 winter cereals not mapped perennial | >= 90% | Tabuk 90.2%, Hail 87.8%, Al Jawf 85.7% (2 of 3 missed) |
+| Al Jawf pivot count vs Lopez Valencia et al. (2020) | within 15% | 3,749 (2017) vs more than 5,000 (2015): -25.0% (missed) |
 
 Saudi Arabia: no field-level ground truth exists; accuracy there is estimated from
 agreement with independent datasets (`agreement_<region>.csv`): pivot F1 against Fields
@@ -65,4 +69,11 @@ enforcement against individual farms. The app shows a 5 km grid, not single fiel
   AOIs are regional study windows.
 * **One post-ban season.** Before/after comparisons with one season after November 2026
   are preliminary.
+* **SAR cut proxy disagrees with the classifier.** Kappa is below 0 in all 3 regions
+  scored. The proxy counts VH drops of 2 dB or more between 12-day windows and was never
+  calibrated: US tables carry no VH, so its skill against CDL is unknown. Irrigation wets
+  the soil and moves VH too. Treat this check as inconclusive, not as evidence for or
+  against the classifier.
+* **ET model.** Kc = 0.901 x NDVI + 0.088 from OpenET in the US, applied with ERA5-Land
+  ETo in Saudi Arabia. Saudi volumes have no direct check.
 * **GRACE** resolves about 300 km. It gives regional context, not field validation.
